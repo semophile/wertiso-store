@@ -1,0 +1,9 @@
+// Лёгкие превью для мгновенного первого показа: public/p/<имя>.s.webp. Запускается перед каждой сборкой.
+import fs from 'node:fs'; import sharp from 'sharp';
+const D = 'public/p'; const all = fs.readdirSync(D); let n = 0, size = 0;
+await Promise.all(all.filter((f) => f.endsWith('.jpg')).map(async (f) => { const out = `${D}/${f.slice(0, -4)}.s.webp`; if (!fs.existsSync(out)) { await sharp(`${D}/${f}`).resize({ width: 320 }).webp({ quality: 68, effort: 5, smartSubsample: true }).toFile(out); } n++; size += fs.statSync(out).size; }));
+// Логотип шапки — те же контуры, что в заставке: вектор в несколько раз легче PNG и всегда чёткий
+const sp = fs.readFileSync('src/generated/splash.html', 'utf8').replace(/<defs>[\s\S]*?<\/defs>/, '');
+const d = [...sp.matchAll(/<path[^>]* d="([^"]+)"/g)].map((m) => m[1]); if (d.length !== 8) throw new Error(`Ожидалось 8 контуров логотипа, есть ${d.length}`);
+fs.writeFileSync('src/generated/logo.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sp.match(/viewBox="([^"]+)"/)[1]}" fill="#f4f6f7">${d.map((x) => `<path fill-rule="evenodd" d="${x}"/>`).join('')}</svg>`);
+console.log(`лёгких превью: ${n}, в среднем ${(size / n / 1024).toFixed(1)} КБ`);

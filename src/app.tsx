@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { haptic, openChat } from './tg';
-import { later } from './preload';
-import { fullOf, thumbOf } from './photo';
-import { BASE, load, set, useStore } from './store';
+import { FULL_LATER, SHARP_LATER, SHARP_NOW, SMALL_LATER, SMALL_NOW, calmDown, want } from './preload';
+import logo from './generated/logo.svg?inline';
+import { fullOf, smallOf, thumbOf } from './photo';
+import { load, set, useStore } from './store';
 import { Sword } from './sword';
 import { Snow } from './snow';
 import { allSizes, sizeTokens } from './format';
@@ -12,7 +13,7 @@ import { Product } from './product';
 import type { Item } from './types';
 
 type Tab = 'stock' | 'favs';
-const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="logo" src={`${BASE}brand/logo.png`} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
+const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="logo" src={logo} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
 const colsFor = (w: number) => (w >= 1100 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2);
 function useCols() { const [c, s] = useState(colsFor(innerWidth)); useEffect(() => { const f = () => s(colsFor(innerWidth)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return c; }
 
@@ -58,15 +59,13 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
   // Когда шапка уехала, под кнопками Telegram появляется подложка
   const shade = () => { const el = tab === 'stock' ? stockBox.current : favBox.current; if (el) scrim.current?.classList.toggle('on', el.scrollTop > el.querySelector<HTMLElement>('.top')!.offsetHeight - scrim.current.offsetHeight - 1); };
   useEffect(shade, [tab]);
-  // Фоновая загрузка превью: сначала текущий список, затем всё остальное
-  useEffect(() => { if (revealed) later([...list, ...items].map((i) => thumbOf(i.ph[0])), true); }, [revealed, list, items]);
-  // Прокрутка остановилась — подтягиваем полные фото того, что на экране
+  // Очередь: лёгкие превью ближайших вещей, затем всей ленты. Чёткие версии видимых просит сама карточка
+  useEffect(() => { if (!revealed) return; const all = [...new Set([...list, ...items])]; all.forEach((it, n) => void want(smallOf(it.ph[0]), n < 14 ? SMALL_NOW : SMALL_LATER)); all.forEach((it) => void want(thumbOf(it.ph[0]), SHARP_LATER)); }, [revealed, list, items]);
   const settle = useRef(0);
   const ahead = () => { clearTimeout(settle.current); settle.current = window.setTimeout(() => {
-    const el = tab === 'stock' ? stockBox.current : favBox.current; if (!el) return; const ids = new Set<number>();
-    for (const c of el.querySelectorAll<HTMLElement>('.card')) { const r = c.getBoundingClientRect(); if (r.bottom > 0 && r.top < el.clientHeight) ids.add(Number(c.dataset.id)); }
-    later(items.filter((i) => ids.has(i.id)).map((i) => fullOf(i.ph[0])));
-  }, 350); };
+    const el = tab === 'stock' ? stockBox.current : favBox.current; if (!el) return; calmDown(); const h = el.clientHeight;
+    for (const c of el.querySelectorAll<HTMLElement>('.card')) { const r = c.getBoundingClientRect(); if (r.bottom < -h || r.top > h * 2) continue; const it = items.find((x) => x.id === Number(c.dataset.id)); if (!it) continue; const seen = r.bottom > 0 && r.top < h; void want(smallOf(it.ph[0]), SMALL_NOW); if (seen) { void want(thumbOf(it.ph[0]), SHARP_NOW); void want(fullOf(it.ph[0]), FULL_LATER); } }
+  }, 140); };
   useEffect(() => { if (revealed) ahead(); }, [revealed, tab, list]);
   const top = (el: HTMLElement | null, smooth = true) => el?.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   const toRail = () => { const el = stockBox.current; const r = el?.querySelector<HTMLElement>('.rail'); if (el && r && el.scrollTop > r.offsetTop) el.scrollTop = el.querySelector<HTMLElement>('.top')!.offsetHeight; };

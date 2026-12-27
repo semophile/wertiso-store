@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node tests/dev-server.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/small.mjs && tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

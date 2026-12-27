@@ -56,14 +56,14 @@ svg { display: block; }
 
 .page { position: relative; }
 .field { position: relative; padding-bottom: 84px; }
-.lane-s { position: absolute; z-index: 0; top: -10px; bottom: -14px; left: 50%; width: 12px; margin-left: -6px; pointer-events: none; }
-.steel { position: sticky; top: calc(var(--bar) + 44px); height: 40vh; overflow: hidden; background: linear-gradient(90deg, #61707b 0 45%, #a9b6bf 45% 55%, #323c43 55%); clip-path: polygon(6% 0, 94% 0, 82% calc(100% - 96px), 50% 100%, 18% calc(100% - 96px)); }
-.steel i { position: absolute; inset: 0 0 auto; height: 110px; background: linear-gradient(transparent, #eef4f8, transparent); animation: gleam 3.6s cubic-bezier(.5, 0, .4, 1) infinite; }
-@keyframes gleam { 0%, 25% { transform: translateY(-120px); } 85%, 100% { transform: translateY(70vh); } }
+.lane-s { position: absolute; z-index: 0; top: 4px; bottom: -14px; left: 50%; width: 24px; margin-left: -12px; pointer-events: none; }
+/* Меч целиком помещается в просвет между колонками и нигде не заходит на фото */
+.steel { position: sticky; height: 176px; } .steel svg { transform-origin: 50% 100%; }
+.steel::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 34vh; margin-left: -.5px; background: linear-gradient(transparent, #6d7a84); }
 .burst { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; } .burst i { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--snow); opacity: 0; } .burst.go i { animation: snow .85s cubic-bezier(.1, .7, .4, 1) var(--d) both; }
 .end { position: relative; z-index: 1; display: grid; justify-items: center; gap: 14px; padding: 0 40px 6px; text-align: center; color: var(--steel); font-size: 17px; } .end p { max-width: 270px; text-wrap: balance; }
 
-.grid { position: relative; z-index: 1; display: flex; gap: 14px; padding: 2px 12px 0; }
+.grid { position: relative; z-index: 1; display: flex; gap: 26px; padding: 2px 10px 0; }
 .lane { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .card { position: relative; }
 .card-open { display: block; width: 100%; text-align: left; }
@@ -81,7 +81,7 @@ svg { display: block; }
 
 .im { display: block; position: relative; overflow: hidden; background: #131517; width: 100%; }
 .im img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s ease; -webkit-user-drag: none; }
-.im.on img { opacity: 1; }
+.im.on img, .im img.hd.on { opacity: 1; } .im.on img.hd:not(.on) { opacity: 0; }
 .im-under { position: absolute; inset: 0; background-size: cover; background-position: center; } .im-under.lq { inset: -4%; filter: blur(7px); }
 /* Зум двумя пальцами */
 html { touch-action: pan-x pan-y; }

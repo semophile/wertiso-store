@@ -11,3 +11,4 @@ src/generated/.tmp
 .dev.vars
 .env*
 seed.sql
+public/p/*.s.webp
