@@ -1,5 +1,6 @@
 export type Photo = { b: string; w: number; h: number; l?: string };
-/** x — продано. Такие вещи видны только в избранном. */
-export type Item = { id: number; t: string; d: string; s: string; p: number | null; c: number; at: number; m: number; x?: 1; ph: Photo[] };
+/** x — продано (видно только в избранном), o — цена до скидки, k — скидка в процентах. */
+export type Item = { id: number; t: string; d: string; s: string; p: number | null; o?: number; k?: number; c: number; at: number; m: number; x?: 1; ph: Photo[] };
 export type Cat = { id: number; t: string };
-export type Catalog = { cats: Cat[]; items: Item[] };
+export type Settings = { snow: boolean; manager: string; sale: number };
+export type Catalog = { set?: Settings; cats: Cat[]; items: Item[] };

@@ -11,14 +11,15 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const visible = (el?: HTMLElement | null) => { if (!el?.isConnected) return null; const r = el.getBoundingClientRect(); return r.width && r.bottom > 60 && r.top < innerHeight - 40 ? r : null; };
 
 function message(it: Item) {
+  const off = it.k ? ` (скидка ${it.k}%)` : '';
   const link = it.m ? `https://t.me/nalichwertiso/${it.m}` : `https://t.me/wertisobot?start=p_${it.id}`;
-  return `Привет! ${it.p ? 'Хочу купить' : 'Сколько стоит'}: ${it.t}${it.s ? `, размер ${size(it.s)}` : ''}${it.p ? `, ${money(it.p)}` : ''}\n${link}`;
+  return `Привет! ${it.p ? 'Хочу купить' : 'Сколько стоит'}: ${it.t}${it.s ? `, размер ${size(it.s)}` : ''}${it.p ? `, ${money(it.p)}${off}` : ''}\n${link}`;
 }
 
 export function Product({ item, from, close, swap }: { item: Item; from: HTMLElement | null; close: () => void; swap: (it: Item) => void }) {
   const root = useRef<HTMLDivElement>(null), gal = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0); const busy = useRef(false);
-  const cat = useStore((s) => s.cats.find((c) => c.id === item.c));
+  const manager = useStore((s) => s.set.manager); const cat = useStore((s) => s.cats.find((c) => c.id === item.c));
   const more = useStore((s) => s.items).filter((x) => x.c === item.c && x.id !== item.id && !x.x).slice(0, 8);
 
   // Фото «вылетает» из карточки в сетке на своё место
@@ -89,7 +90,7 @@ export function Product({ item, from, close, swap }: { item: Item; from: HTMLEle
         <div class="pd-body">
           {item.ph.length > 1 && <div class="dots" aria-hidden="true">{item.ph.map((p, i) => <i key={p.b} class={i === slide ? 'on' : ''} />)}</div>}
           <h1>{item.t}</h1>
-          <div class="pd-r"><b>{item.x ? 'Продано' : money(item.p)}</b>{item.s && <span>размер {size(item.s)}</span>}</div>
+          <div class="pd-r"><b>{item.x ? 'Продано' : money(item.p)}</b>{!item.x && item.o ? <><s>{money(item.o)}</s><em class="off">−{item.k}%</em></> : null}{item.s && <span>размер {size(item.s)}</span>}</div>
           {item.d && <p>{item.d}</p>}
           <div class="pd-m">Выложено {day(item.at)}. Возврата нет.</div>
           {editor && <div class="pd-a">
@@ -101,7 +102,7 @@ export function Product({ item, from, close, swap }: { item: Item; from: HTMLEle
       </div>
       {!inTelegram && <button type="button" class="pd-x" aria-label="Закрыть" onClick={() => leave()}><CloseIcon /></button>}
       <div class="pd-cta">
-        <button type="button" class="buy" disabled={!!item.x} onClick={() => { haptic.like(); openChat(`https://t.me/xx3uew?text=${encodeURIComponent(message(item))}`); }}>{item.x ? 'Уже продано' : item.p ? 'Написать продавцу' : 'Узнать цену'}</button>
+        <button type="button" class="buy" disabled={!!item.x} onClick={() => { haptic.like(); openChat(`https://t.me/${manager}?text=${encodeURIComponent(message(item))}`); }}>{item.x ? 'Уже продано' : item.p ? 'Написать продавцу' : 'Узнать цену'}</button>
         <Heart item={item} class="big" />
         <button type="button" class="sq" aria-label="Поделиться" onClick={share}><ShareIcon /></button>
       </div>

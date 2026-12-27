@@ -1,0 +1,3 @@
+-- Настройки витрины и скидки
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+ALTER TABLE products ADD COLUMN sale INTEGER NOT NULL DEFAULT 0;

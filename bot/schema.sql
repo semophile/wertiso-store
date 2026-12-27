@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS products (
   raw TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', descr TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '',
   price INTEGER NOT NULL DEFAULT 0,       -- рубли, 0 — цена по запросу
   cat_id INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft',
+  sale INTEGER NOT NULL DEFAULT 0,        -- личная скидка, %: 0 — как у всех, -1 — без скидки
   miss INTEGER NOT NULL DEFAULT 0,        -- сколько сверок подряд пост не найден
   at INTEGER NOT NULL, upd INTEGER NOT NULL DEFAULT 0
 );
@@ -20,4 +21,5 @@ CREATE TABLE IF NOT EXISTS photos (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS photos_uq ON photos(product_id, uniq);
 CREATE TABLE IF NOT EXISTS photo_data (photo_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sess (user_id INTEGER PRIMARY KEY, json TEXT NOT NULL);

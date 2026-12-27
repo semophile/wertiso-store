@@ -4,6 +4,7 @@ import { rt, sql } from './rt.js';
 import { STOCK_CHANNEL } from './config.js';
 import { all, first, run, affected, now, money } from './util.js';
 import { catByKey } from './catalog.js';
+import { getSettings } from './settings.js';
 import { parsePost, parseList, guessCat } from './parse.js';
 import { savePhoto, reconcile } from './ingest.js';
 
@@ -75,6 +76,7 @@ export async function syncStock({ get = rt.fetch, batch = 12 } = {}) {
   }
 
   // Новые посты. Перевыложенную вещь (тот же заголовок и размер) привязываем к старому товару, чтобы не терять лайки.
+  const { auto } = await getSettings();
   const lost = tracked.filter((p) => ['live', 'sold'].includes(p.status) && !isAlive(p));
   const fresh = [...posts.values()].filter((p) => p.photos.length && p.text && now() - p.at > 180 && !tracked.some((t) => p.ids.some((id) => covers(t, id)))).sort((a, b) => a.id - b.id);
   for (const post of fresh) {
@@ -86,6 +88,7 @@ export async function syncStock({ get = rt.fetch, batch = 12 } = {}) {
       await run(sql`UPDATE products SET src_msg = ${post.id}, n = ${post.photos.length}, raw = ${post.text}, status = 'live', miss = 0, at = ${post.at}, price = ${single.price || old.price}, upd = ${now()} WHERE id = ${old.id}`);
       lost.splice(lost.indexOf(old), 1); old.src_msg = post.id; old.n = post.photos.length; old.status = 'live'; stat.moved++; continue;
     }
+    if (!auto) continue; // автодобавление выключено: пост подхватится, когда его включат обратно
     if (stat.added.length >= batch) { stat.more = true; break; }
     const units = list ? list.map((u, i) => ({ ...u, src: post.photos[i].id, n: 1, photos: [post.photos[i]], raw: '' })) : [{ ...single, src: post.id, n: post.photos.length, photos: post.photos, raw: post.text }];
     for (const u of units) {

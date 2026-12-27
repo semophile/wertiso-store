@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { haptic, openChat } from './tg';
 import { BASE, load, set, useStore } from './store';
 import { Sword } from './sword';
+import { Snow } from './snow';
 import { allSizes, sizeTokens } from './format';
 import { Grid, HangerIcon, HeartIcon, Toast, TuneIcon } from './ui';
 import { Filters, type Filter } from './filters';
@@ -9,7 +10,7 @@ import { Product } from './product';
 import type { Item } from './types';
 
 type Tab = 'stock' | 'favs';
-const Logo = () => <header class="top"><img class="logo" src={`${BASE}brand/logo.png`} width="1080" height="276" alt="wertiśo" /></header>;
+const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="logo" src={`${BASE}brand/logo.png`} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
 const colsFor = (w: number) => (w >= 1100 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2);
 function useCols() { const [c, s] = useState(colsFor(innerWidth)); useEffect(() => { const f = () => s(colsFor(innerWidth)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return c; }
 
@@ -32,7 +33,7 @@ function Rail({ cats, value, pick, tuned, tune }: { cats: { id: number; t: strin
 }
 
 export function App({ onReady, revealed }: { onReady: () => void; revealed: boolean }) {
-  const ready = useStore((s) => s.ready), error = useStore((s) => s.error), items = useStore((s) => s.items), cats = useStore((s) => s.cats), favs = useStore((s) => s.favs);
+  const ready = useStore((s) => s.ready), error = useStore((s) => s.error), items = useStore((s) => s.items), cats = useStore((s) => s.cats), favs = useStore((s) => s.favs), opts = useStore((s) => s.set);
   const [tab, setTab] = useState<Tab>('stock'); const [cat, setCat] = useState(0); const [filter, setFilter] = useState<Filter>({ sizes: [], sort: 'new' });
   const [tuning, setTuning] = useState(false); const [opened, setOpened] = useState<{ item: Item; from: HTMLElement | null } | null>(null);
   const cols = useCols(); const scrim = useRef<HTMLDivElement>(null); const stockBox = useRef<HTMLDivElement>(null), favBox = useRef<HTMLDivElement>(null);
@@ -66,7 +67,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
       <main class="track" data-tab={tab}>
         {ready && list.length > 0 && cols % 2 === 0 && <Sword page={stockBox} dep={`${cat}|${filter.sizes}|${filter.sort}|${cols}|${list.length}`} />}
         <div class="page" ref={stockBox} onScroll={shade} inert={tab !== 'stock' || !!opened}>
-          <Logo />
+          <Logo sale={opts.sale} />
           {ready ? <>
             <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} />
             {list.length ? <Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} />
@@ -81,6 +82,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
             : <div class="empty"><span class="empty-i"><HeartIcon /></span><p>Лайкни вещь, и она останется тут, даже если уйдёт вниз по каталогу.</p><button type="button" class="ghost" onClick={() => pickTab('stock')}>Смотреть наличие</button></div>}
         </div>
       </main>
+      {opts.snow && revealed && !opened && <Snow page={tab === 'stock' ? stockBox : favBox} />}
       <nav class="tabs" data-tab={tab} aria-label="Разделы">
         <span class="tabs-p" />
         <button type="button" aria-current={tab === 'stock' ? 'page' : undefined} onClick={() => pickTab('stock')}><HangerIcon />Наличие</button>

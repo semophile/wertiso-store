@@ -26,9 +26,9 @@ export function Card({ item, eager, i, open }: { item: Item; eager: boolean; i: 
   return (
     <article class={`card${item.x ? ' sold' : ''}`} style={{ '--i': String(Math.min(i, 9)) }} data-id={item.id}>
       <button type="button" class="card-open" onClick={(e) => open(item, (e.currentTarget as HTMLElement).querySelector('.im') as HTMLElement)}>
-        <Img p={item.ph[0]} eager={eager} />
+        <span class="card-p"><Img p={item.ph[0]} eager={eager} />{!item.x && item.k ? <span class="off">−{item.k}%</span> : null}</span>
         <span class="card-t">{item.t}</span>
-        <span class="card-r"><b class={item.p ? '' : 'ask'}>{item.x ? 'Продано' : money(item.p)}</b>{item.s && <span>{size(item.s)}</span>}</span>
+        <span class="card-r"><b class={item.p ? '' : 'ask'}>{item.x ? 'Продано' : money(item.p)}</b>{!item.x && item.o ? <s>{money(item.o)}</s> : null}{item.s && <span>{size(item.s)}</span>}</span>
       </button>
       <Heart item={item} />
     </article>
