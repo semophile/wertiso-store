@@ -163,9 +163,10 @@ test('ручное добавление: подпись разбирается �
   await tap('n'); await tap('n'); await tap('n'); assert.equal((await one(sql`SELECT count(*) AS c FROM products WHERE title = '' AND status = 'draft'`)).c, 1);
   id = Number(buttons()[0].callback_data.split(':')[1]); await tap(`n:${id}:x`); assert.equal((await one(sql`SELECT count(*) AS c FROM products WHERE title = '' AND status = 'draft'`)).c, 0);
 });
+test('головные уборы определяются сами', () => { for (const [t, k] of [['Кепка Von Dutch', 'hats'], ['Balaclava Raf', 'hats'], ['Шапка Carhartt', 'hats'], ['Сумка Prada', 'acc'], ['Ремень Diesel', 'acc'], ['Winter Jacket', 'outer']]) assert.equal(guessCat(t), k, t); });
 test('категории: порядок, переименование, удаление', async () => {
   seed(); const { tap, say } = admin(); const names = async () => (await exportCatalog()).cats.map((c) => c.t); await tap('kw:1'); assert.deepEqual((await names()).slice(0, 2), ['Худи и кофты', 'Куртки']); await tap('ku:1'); assert.equal((await names())[0], 'Куртки');
-  await tap('ku:1'); assert.equal((await names())[0], 'Куртки'); await tap('kr:5'); await say('Футболки и лонги'); assert.ok((await names()).includes('Футболки и лонги')); await tap('kd:6:y'); assert.equal((await names()).length, 5); assert.equal((await live()).length, 60);
+  await tap('ku:1'); assert.equal((await names())[0], 'Куртки'); await tap('kr:5'); await say('Футболки и лонги'); assert.ok((await names()).includes('Футболки и лонги')); await tap('kd:6:y'); assert.equal((await names()).length, 6); assert.equal((await live()).length, 60);
 });
 test('кнопки: все подписи влезают в лимит Telegram, каждый экран открывается', async () => {
   seed(); const { tap } = admin(); await tap('v:60:30'); for (const d of ['a', 'st', 'sl', 'l:sale:0:0', 'l:live:0:0', 'l:draft:0:0', 'k', 'k:1', 'v:60', 'p:60', 'c:60', 'st:manager', 'sl:own', 'v:60:own']) { const n = calls.length; await tap(d); assert.ok(calls.slice(n).some((c) => /^(send|edit)/.test(c.method)), d); }

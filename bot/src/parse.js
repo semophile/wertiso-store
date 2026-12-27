@@ -56,7 +56,8 @@ export function parseList(text, photoCount) {
 
 const RULES = [
   ['shoes', /ботин|(?<![а-яё])боты|сапог|кроссов|кеды|туфл|лофер|хайтоп|обувь|полубот|shoe|boot(?!cut)|sneaker|hightop|vans|superstar|rift|loafer|derby/i],
-  ['acc', /сумк|сумочк|рюкзак|ремень|шапк|кепк|очки|цепь|кольц|браслет|шарф|перчат|\bhat\b|\bcap\b|beanie|\bbag\b|belt|scarf|glasses|\bring\b|chain/i],
+  ['hats', /шапк|кепк|панам|балаклав|ушанк|берет(?![а-яё])|бейсболк|головн[а-я]+ убор|\bhat\b|\bcap\b|beanie|snapback|balaclava|trucker|bucket hat/i],
+  ['acc', /сумк|сумочк|рюкзак|ремень|очки|цепь|кольц|браслет|шарф|перчат|\bbag\b|belt|scarf|glasses|\bring\b|chain/i],
   ['bottoms', /джинс|штан|брюк|карго|шорт|jean|pant|trouser|cargo|shorts|denim|трули|true religion (?:billy|ricky|joey)/i],
   ['tees', /футболк|тишк|майк|лонг|рубашк|поло(?![а-яё])|\btee\b|t-shirt|tank|longsleeve|double sleeve|shirt(?!.*sweat)|polo/i],
   ['tops', /худи|худак|свитер|свитш|кофт|толстовк|мастерк|зипк|кардиган|водолазк|hoodie|sweat|zip ?up|knit|turtleneck|cardigan|sweater|crewneck/i],

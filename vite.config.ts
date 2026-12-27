@@ -18,12 +18,13 @@ const shell = (): Plugin => ({
       const css = files.map((f) => (f.type === 'asset' && f.fileName.endsWith('.css') ? String(f.source) : '')).join('');
       const js = files.map((f) => (f.type === 'chunk' && f.isEntry ? f.code : '')).join('');
       const raw = readFileSync('public/catalog.json', 'utf8'), cat = JSON.parse(raw) as Cat;
-      const first = cat.items.filter((i) => !i.x).slice(0, 6).map((i) => `<link rel="preload" as="image" fetchpriority="high" href="${BASE}p/${i.ph[0].b}.s.webp">`).join('');
+      // При повторных входах фото отдаёт service worker, предзагрузка тогда только мешает
+      const first = `<script>if(!(navigator.serviceWorker||{}).controller)${JSON.stringify(cat.items.filter((i) => !i.x).slice(0, 6).map((i) => `${BASE}p/${i.ph[0].b}.s.webp`))}.forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=u;document.head.appendChild(l)})</script>`;
       const inline = `<script>${safe(readFileSync('vendor/telegram-web-app.js', 'utf8'))}</script><script>window.__cat=${raw.replace(/</g, '\\u003c')}</script><script type="module">${safe(js)}</script>`;
       return html
         .replace(/<link rel="stylesheet"[^>]*>/g, '').replace(/<script type="module"[^>]*src=[^>]*><\/script>/, '')
         .replace('</head>', () => `<style>${css}</style></head>`)
-        .replace('<!--first-->', first).replace('<!--sdk-->', () => inline)
+        .replace('<!--first-->', () => first).replace('<!--sdk-->', () => inline)
         .replace('<!--splash-->', () => readFileSync('src/generated/splash.html', 'utf8'));
     },
   },

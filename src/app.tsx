@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { haptic, openChat } from './tg';
 import { FULL_LATER, SHARP_LATER, SHARP_NOW, SMALL_LATER, SMALL_NOW, calmDown, want } from './preload';
 import logo from './generated/logo.svg?inline';
+import hero from './generated/hero.webp';
 import { fullOf, smallOf, thumbOf } from './photo';
 import { load, set, useStore } from './store';
-import { Sword } from './sword';
 import { Snow } from './snow';
 import { allSizes, sizeTokens } from './format';
 import { Grid, HangerIcon, HeartIcon, Toast, TuneIcon } from './ui';
@@ -13,7 +13,8 @@ import { Product } from './product';
 import type { Item } from './types';
 
 type Tab = 'stock' | 'favs';
-const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="logo" src={logo} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
+/** Шапка: фото с аватарки канала. Меч на фото стоит ровно за буквой «t» логотипа. */
+const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="hero" src={hero} alt="" decoding="async" ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('on'); }} onLoad={(e) => (e.currentTarget as HTMLElement).classList.add('on')} /><img class="logo" src={logo} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
 const colsFor = (w: number) => (w >= 1100 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2);
 function useCols() { const [c, s] = useState(colsFor(innerWidth)); useEffect(() => { const f = () => s(colsFor(innerWidth)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return c; }
 
@@ -80,10 +81,10 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
           <Logo sale={opts.sale} />
           {ready ? <>
             <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} />
-            {list.length ? <div class="field" key={`f${cat}|${filter.sizes}|${filter.sort}|${cols}`}>{cols % 2 === 0 && <Sword />}<Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} /></div>
+            {list.length ? <div class="field" key={`f${cat}|${filter.sizes}|${filter.sort}|${cols}`}><Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} /></div>
               : <div class="empty"><p>{live.length ? 'В таком размере сейчас ничего нет.' : 'Сейчас всё продано. Новые вещи появятся тут сразу после поста в канале.'}</p>
                 {live.length > 0 && <button type="button" class="ghost" onClick={() => { haptic.tap(); setCat(0); setFilter({ sizes: [], sort: 'new' }); }}>Показать все вещи</button>}</div>}
-            {list.length > 0 && <footer class="end"><svg class="drift" viewBox="0 0 190 22" width="190" height="22" aria-hidden="true"><path d="M0 22C26 21 38 13 58 10 72 8 80 2 97 2c15 0 21 7 36 8 20 1 33 11 57 12Z" /></svg><p>Это всё, что есть сейчас. Новые вещи сначала выходят в канале.</p><button type="button" class="ghost" onClick={() => { haptic.tap(); openChat('https://t.me/wertisomarket'); }}>Открыть канал</button></footer>}
+            {list.length > 0 && <footer class="end"><p>Это всё, что есть сейчас. Новые вещи сначала выходят в канале.</p><button type="button" class="ghost" onClick={() => { haptic.tap(); openChat('https://t.me/wertisomarket'); }}>Открыть канал</button></footer>}
           </> : error ? <div class="empty"><p>{error}</p><button type="button" class="ghost" onClick={() => { haptic.tap(); set({ error: '' }); void load(true); }}>Загрузить ещё раз</button></div> : null}
         </div>
         <div class="page" ref={favBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'favs' || !!opened}>
