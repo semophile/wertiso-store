@@ -18,14 +18,15 @@ export function enableZoom(root: HTMLElement) {
     if (e.touches.length !== 2) return;
     if (z) { if (!z.back) return; z.back.onfinish = null; drop(); }
     const im = photoOf(e.touches[0].target) ?? photoOf(e.touches[1].target); const img = im?.querySelector('img');
-    if (!im || !img?.naturalWidth) return;
+    if (!im || !img) return;
     if (e.cancelable) e.preventDefault();
     const r = im.getBoundingClientRect(), m = two(e.touches);
     const layer = document.createElement('div'), bg = document.createElement('div'), pic = new Image();
-    layer.className = 'zoom'; bg.className = 'zoom-bg'; pic.src = img.currentSrc || img.src; pic.alt = '';
+    layer.className = 'zoom'; bg.className = 'zoom-bg'; pic.src = img.complete && img.naturalWidth ? img.currentSrc || img.src : im.dataset.thumb ?? img.src; // полный файл ещё едет — начинаем с превью
+    pic.alt = '';
     pic.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(im).borderRadius}`;
     layer.append(bg, pic); document.body.append(layer); root.classList.add('zooming');
-    // В сетке лежит превью: подменяем его исходным файлом, как только он загрузится
+    // Превью подменяем исходным файлом, как только он загрузится
     const full = im.dataset.full;
     if (full && !pic.src.endsWith(full)) { const big = new Image(); big.onload = () => { if (z?.pic === pic) pic.src = big.src; }; big.src = full; }
     im.style.opacity = '0'; // не visibility: элемент должен и дальше получать касания
