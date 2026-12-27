@@ -1,0 +1,22 @@
+{
+  "name": "wertiso-store",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tests/dev-server.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.0",
+    "@preact/preset-vite": "^2.10.6",
+    "potrace": "^2.1.8",
+    "sharp": "^0.35.6",
+    "subset-font": "^2.10.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}

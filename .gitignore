@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.media/
+.claude/
+.playwright-mcp/
+.wrangler/
+research/
+shots/
+tests/check.js
+src/generated/.tmp
+.dev.vars
+.env*
+seed.sql
