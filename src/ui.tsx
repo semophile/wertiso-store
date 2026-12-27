@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { toggleFav, useStore } from './store';
 import { money, size } from './format';
-import { Img } from './photo';
+import { Img, fullOf } from './photo';
+import { soon } from './preload';
 import type { Item } from './types';
 
 const S = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
@@ -22,10 +23,10 @@ export function Heart({ item, class: cls = '' }: { item: Item; class?: string })
   );
 }
 
-export function Card({ item, eager, i, open }: { item: Item; eager: boolean; i: number; open: (it: Item, el: HTMLElement) => void }) {
+export function Card({ item, eager, open }: { item: Item; eager: boolean; open: (it: Item, el: HTMLElement) => void }) {
   return (
-    <article class={`card${item.x ? ' sold' : ''}`} style={{ '--i': String(Math.min(i, 9)) }} data-id={item.id}>
-      <button type="button" class="card-open" onClick={(e) => open(item, (e.currentTarget as HTMLElement).querySelector('.im') as HTMLElement)}>
+    <article class={`card${item.x ? ' sold' : ''}`} data-id={item.id}>
+      <button type="button" class="card-open" onPointerDown={() => soon(fullOf(item.ph[0]))} onClick={(e) => open(item, (e.currentTarget as HTMLElement).querySelector('.im') as HTMLElement)}>
         <span class="card-p"><Img p={item.ph[0]} eager={eager} />{!item.x && item.k ? <span class="off">−{item.k}%</span> : null}</span>
         <span class="card-t">{item.t}</span>
         <span class="card-r"><b class={item.p ? '' : 'ask'}>{item.x ? 'Продано' : money(item.p)}</b>{!item.x && item.o ? <s>{money(item.o)}</s> : null}{item.s && <span>{size(item.s)}</span>}</span>
@@ -38,16 +39,22 @@ export function Card({ item, eager, i, open }: { item: Item; eager: boolean; i: 
 /** Колонки набираются по реальным пропорциям фото: ничего не обрезается. */
 export function Grid({ items, cols, open, live, eager = 0 }: { items: Item[]; cols: number; open: (it: Item, el: HTMLElement) => void; live: boolean; eager?: number }) {
   const box = useRef<HTMLDivElement>(null);
-  // Карточка появляется, когда до неё докрутили: колонки разъезжаются от лезвия в центре
+  // Вещи видны всегда. Анимация только добавляет движение тем, что подъезжают снизу при спокойной
+  // прокрутке; при быстрой её нет, поэтому пустых мест на экране не бывает
   useLayoutEffect(() => {
-    if (!live) return; const fresh = box.current!.querySelectorAll<HTMLElement>('.card:not([data-seen])'); if (!fresh.length) return;
-    let first = true;
-    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { const c = e.target as HTMLElement; if (!first) c.style.setProperty('--i', '0'); c.dataset.seen = ''; io.unobserve(c); } first = false; }, { rootMargin: '0px 0px -20px 0px' });
-    fresh.forEach((c) => io.observe(c)); return () => io.disconnect();
-  }, [live, items, cols]);
+    const page = box.current!.closest<HTMLElement>('.page')!; if (!live || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ease = 'cubic-bezier(.22,1,.3,1)', h = page.clientHeight, shift = (c: Element) => `translate(${Number((c.parentElement as HTMLElement).dataset.side) * -12}px, 26px)`;
+    const below: Element[] = []; let n = 0;
+    for (const c of box.current!.querySelectorAll('.card')) { const r = c.getBoundingClientRect(); if (r.top >= h) below.push(c); else if (r.bottom > 0) c.animate([{ opacity: 0, transform: shift(c) }, { opacity: 1, transform: 'none' }], { duration: 460, delay: Math.min(n++, 7) * 35, easing: ease, fill: 'backwards' }); }
+    let y = page.scrollTop, t = performance.now(), v = 0;
+    const track = () => { const now = performance.now(); if (now - t > 8) { v = Math.abs(page.scrollTop - y) / (now - t); y = page.scrollTop; t = now; } };
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); if (v < 1.5 && e.boundingClientRect.top > h - 24) e.target.animate([{ transform: shift(e.target) }, { transform: 'none' }], { duration: 560, easing: ease }); } }, { root: page, rootMargin: '0px 0px 70px 0px' });
+    below.forEach((c) => io.observe(c)); page.addEventListener('scroll', track, { passive: true });
+    return () => { io.disconnect(); page.removeEventListener('scroll', track); };
+  }, [live, cols]);
   const lanes: { h: number; list: { it: Item; i: number }[] }[] = Array.from({ length: cols }, () => ({ h: 0, list: [] }));
   items.forEach((it, i) => { const l = lanes.reduce((a, b) => (b.h < a.h - 0.02 ? b : a)); l.list.push({ it, i }); l.h += it.ph[0].h / it.ph[0].w + 0.42; });
-  return <div class="grid" ref={box}>{lanes.map((l, k) => <div class="lane" key={k} style={{ '--side': String(Math.sign(k - (cols - 1) / 2)) }}>{l.list.map(({ it, i }) => <Card key={it.id} item={it} i={i} eager={i < eager} open={open} />)}</div>)}</div>;
+  return <div class="grid" ref={box}>{lanes.map((l, k) => <div class="lane" key={k} data-side={Math.sign(k - (cols - 1) / 2)}>{l.list.map(({ it, i }) => <Card key={it.id} item={it} eager={i < eager} open={open} />)}</div>)}</div>;
 }
 
 export function Toast() {

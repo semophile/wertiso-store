@@ -33,7 +33,8 @@ export function load(force = false): Promise<void> {
   if (loading) return loading;
   if (!force && Date.now() - loadedAt < 60_000) return Promise.resolve();
   if (!state.ready) { const c = read<Catalog>(CACHE); if (c?.items?.length) { raw = JSON.stringify(c); set({ cats: c.cats, items: c.items, set: { ...DEFAULTS, ...c.set }, ready: true }); } }
-  loading = fetch(`${BASE}catalog.json`, { cache: 'no-cache' }).then(async (r) => {
+  const early = (window as unknown as { __cat?: Promise<Response> }); const first = early.__cat; early.__cat = undefined;
+  loading = (first ?? fetch(`${BASE}catalog.json`, { cache: 'no-cache' })).then(async (r) => {
     if (!r.ok) throw new Error(String(r.status));
     const c = await r.json() as Catalog, text = JSON.stringify(c); loadedAt = Date.now();
     if (text !== raw) { raw = text; write(CACHE, c); set({ cats: c.cats, items: c.items, set: { ...DEFAULTS, ...c.set } }); }

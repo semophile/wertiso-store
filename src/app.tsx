@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { haptic, openChat } from './tg';
+import { later } from './preload';
+import { fullOf, thumbOf } from './photo';
 import { BASE, load, set, useStore } from './store';
 import { Sword } from './sword';
 import { Snow } from './snow';
@@ -56,6 +58,16 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
   // Когда шапка уехала, под кнопками Telegram появляется подложка
   const shade = () => { const el = tab === 'stock' ? stockBox.current : favBox.current; if (el) scrim.current?.classList.toggle('on', el.scrollTop > el.querySelector<HTMLElement>('.top')!.offsetHeight - scrim.current.offsetHeight - 1); };
   useEffect(shade, [tab]);
+  // Фоновая загрузка превью: сначала текущий список, затем всё остальное
+  useEffect(() => { if (revealed) later([...list, ...items].map((i) => thumbOf(i.ph[0])), true); }, [revealed, list, items]);
+  // Прокрутка остановилась — подтягиваем полные фото того, что на экране
+  const settle = useRef(0);
+  const ahead = () => { clearTimeout(settle.current); settle.current = window.setTimeout(() => {
+    const el = tab === 'stock' ? stockBox.current : favBox.current; if (!el) return; const ids = new Set<number>();
+    for (const c of el.querySelectorAll<HTMLElement>('.card')) { const r = c.getBoundingClientRect(); if (r.bottom > 0 && r.top < el.clientHeight) ids.add(Number(c.dataset.id)); }
+    later(items.filter((i) => ids.has(i.id)).map((i) => fullOf(i.ph[0])));
+  }, 350); };
+  useEffect(() => { if (revealed) ahead(); }, [revealed, tab, list]);
   const top = (el: HTMLElement | null, smooth = true) => el?.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   const toRail = () => { const el = stockBox.current; const r = el?.querySelector<HTMLElement>('.rail'); if (el && r && el.scrollTop > r.offsetTop) el.scrollTop = el.querySelector<HTMLElement>('.top')!.offsetHeight; };
   const pickTab = (t: Tab) => { if (t === tab) return top(t === 'stock' ? stockBox.current : favBox.current); haptic.pick(); setTab(t); };
@@ -65,24 +77,23 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
     <div class={`app${revealed ? ' in' : ''}`}>
       <div class="scrim" ref={scrim} />
       <main class="track" data-tab={tab}>
-        {ready && list.length > 0 && cols % 2 === 0 && <Sword page={stockBox} dep={`${cat}|${filter.sizes}|${filter.sort}|${cols}|${list.length}`} />}
-        <div class="page" ref={stockBox} onScroll={shade} inert={tab !== 'stock' || !!opened}>
+        <div class="page" ref={stockBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'stock' || !!opened}>
           <Logo sale={opts.sale} />
           {ready ? <>
             <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} />
-            {list.length ? <Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} />
+            {list.length ? <div class="field" key={`f${cat}|${filter.sizes}|${filter.sort}|${cols}`}>{cols % 2 === 0 && <Sword />}<Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} /></div>
               : <div class="empty"><p>{live.length ? 'В таком размере сейчас ничего нет.' : 'Сейчас всё продано. Новые вещи появятся тут сразу после поста в канале.'}</p>
                 {live.length > 0 && <button type="button" class="ghost" onClick={() => { haptic.tap(); setCat(0); setFilter({ sizes: [], sort: 'new' }); }}>Показать все вещи</button>}</div>}
             {list.length > 0 && <footer class="end"><svg class="drift" viewBox="0 0 190 22" width="190" height="22" aria-hidden="true"><path d="M0 22C26 21 38 13 58 10 72 8 80 2 97 2c15 0 21 7 36 8 20 1 33 11 57 12Z" /></svg><p>Это всё, что есть сейчас. Новые вещи сначала выходят в канале.</p><button type="button" class="ghost" onClick={() => { haptic.tap(); openChat('https://t.me/wertisomarket'); }}>Открыть канал</button></footer>}
           </> : error ? <div class="empty"><p>{error}</p><button type="button" class="ghost" onClick={() => { haptic.tap(); set({ error: '' }); void load(true); }}>Загрузить ещё раз</button></div> : null}
         </div>
-        <div class="page" ref={favBox} onScroll={shade} inert={tab !== 'favs' || !!opened}>
+        <div class="page" ref={favBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'favs' || !!opened}>
           <Logo />
           {liked.length ? <Grid key={cols} items={liked} cols={cols} open={open} live={revealed} />
             : <div class="empty"><span class="empty-i"><HeartIcon /></span><p>Лайкни вещь, и она останется тут, даже если уйдёт вниз по каталогу.</p><button type="button" class="ghost" onClick={() => pickTab('stock')}>Смотреть наличие</button></div>}
         </div>
       </main>
-      {opts.snow && revealed && !opened && <Snow page={tab === 'stock' ? stockBox : favBox} />}
+      {opts.snow && revealed && !opened && <Snow />}
       <nav class="tabs" data-tab={tab} aria-label="Разделы">
         <span class="tabs-p" />
         <button type="button" aria-current={tab === 'stock' ? 'page' : undefined} onClick={() => pickTab('stock')}><HangerIcon />Наличие</button>
