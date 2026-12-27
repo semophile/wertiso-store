@@ -23,7 +23,7 @@ svg { display: block; }
 .sw { animation: sw-drop .42s cubic-bezier(.6, .02, .95, .5) .16s both; }
 .sh { animation: sw-shake .5s linear .58s; }
 .lt { opacity: 0; animation: lt-out .62s var(--out) calc(.59s + var(--n) * 55ms) both; }
-.ac { animation: ac-in .34s cubic-bezier(.3, 1.5, .5, 1) .92s both; }
+.ac { animation: ac-in .3s cubic-bezier(.3, 1.5, .5, 1) .8s both; }
 .sn circle { opacity: 0; animation: snow .85s cubic-bezier(.1, .7, .4, 1) calc(.58s + var(--d)) both; }
 .gl { animation: glint 1.5s ease-in-out 1.25s infinite both; }
 @keyframes sw-drop { from { transform: translateY(-2400px); } to { transform: none; } }
