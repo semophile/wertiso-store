@@ -71,6 +71,8 @@ export async function readComments({ get = rt.fetch, load, hash, far, pages = 5,
     if (!post || (now() - post.at > 21 * 86400)) continue;
     const res = await get(`https://t.me/${MAIN_CHANNEL}/${post.id}?embed=1&discussion=1&comments_limit=50`); if (!res.ok) continue; stat.posts++;
     let have = null, main = null, count = 0;
+    // Продавец сам загрузил детали (часто кадрирует и поворачивает) — его набор не дополняем, чтобы не было повторов
+    const own = Number((await first(sql`SELECT count(*) AS c FROM photos WHERE product_id = ${g.id} AND uniq NOT LIKE 'k:%'`)).c) >= 3;
     for (const c of parseComments(await res.text(), set.manager)) {
       if (c.text && !done.has(`t:${c.id}`)) {
         let m = parseMeasures(c.text, g.cat), ok = true; if (!m) try { m = await aiMeasures(c.text, g.title); } catch (e) { ok = false; console.warn('нейронка, текст:', e.message); }
@@ -78,7 +80,7 @@ export async function readComments({ get = rt.fetch, load, hash, far, pages = 5,
         if (ok) await run(sql`INSERT OR IGNORE INTO notes(msg, product_id, at) VALUES(${`t:${c.id}`}, ${g.id}, ${now()})`);
       }
       for (const ph of c.photos) {
-        if (done.has(`p:${ph.id}`) || late()) continue;
+        if (own || done.has(`p:${ph.id}`) || late()) continue;
         try {
           if (!have) { have = []; const rows = await all(sql`SELECT id, b FROM photos WHERE product_id = ${g.id} ORDER BY ord, id`); for (const r of rows) { const u = await load(r); if (!u) continue; main ??= u; have.push(await hash(u)); } count = rows.length; }
           const bytes = await download(ph.url, get), h = await hash(bytes); let add = main && count < 12 && !have.some((x) => far(x, h) <= 9);
