@@ -10,6 +10,7 @@ export const HeartIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M12 20.3
 export const HangerIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M9.6 6.2a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.8-.9 1.4v.7M12 10.5 3.2 16.4c-1 .7-.5 2.1.7 2.1h16.2c1.2 0 1.7-1.4.7-2.1L12 10.5Z" /></svg>;
 export const TuneIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M4 8h9M19 8h1M4 16h1M11 16h9" /><circle cx="16" cy="8" r="2.6" /><circle cx="8" cy="16" r="2.6" /></svg>;
 export const ShareIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M12 15V4M8 7.5 12 3.6l4 3.9M6 11.5H5v8.9h14v-8.9h-1" /></svg>;
+export const GearIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5" /></svg>;
 export const CloseIcon = () => <svg viewBox="0 0 24 24" {...S}><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
 export function Heart({ item, class: cls = '' }: { item: Item; class?: string }) {

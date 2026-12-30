@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { haptic, inTelegram, openChat, pushBack } from './tg';
-import { editor, useStore } from './store';
+import { useStore } from './store';
 import { day, money, size } from './format';
 import { Img } from './photo';
 import { CloseIcon, Heart, ShareIcon } from './ui';
@@ -16,7 +16,7 @@ function message(it: Item) {
   return `Привет! ${it.p ? 'Хочу купить' : 'Сколько стоит'}: ${it.t}${it.s ? `, размер ${size(it.s)}` : ''}${it.p ? `, ${money(it.p)}${off}` : ''}\n${link}`;
 }
 
-export function Product({ item, from, close, swap }: { item: Item; from: HTMLElement | null; close: () => void; swap: (it: Item) => void }) {
+export function Product({ item, from, close, swap, edit }: { edit?: (id: number) => void; item: Item; from: HTMLElement | null; close: () => void; swap: (it: Item) => void }) {
   const root = useRef<HTMLDivElement>(null), gal = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0); const busy = useRef(false);
   const manager = useStore((s) => s.set.manager); const cat = useStore((s) => s.cats.find((c) => c.id === item.c));
@@ -91,10 +91,11 @@ export function Product({ item, from, close, swap }: { item: Item; from: HTMLEle
           {item.ph.length > 1 && <div class="dots" aria-hidden="true">{item.ph.map((p, i) => <i key={p.b} class={i === slide ? 'on' : ''} />)}</div>}
           <h1>{item.t}</h1>
           <div class="pd-r"><b>{item.x ? 'Продано' : money(item.p)}</b>{!item.x && item.o ? <><s>{money(item.o)}</s><em class="off">−{item.k}%</em></> : null}{item.s && <span>размер {size(item.s)}</span>}</div>
+          {item.e && <dl class="meas">{item.e.split('\n').map((l) => { const i = l.indexOf(':'); return i > 0 ? <div key={l}><dt>{l.slice(0, i)}</dt><dd>{l.slice(i + 1).trim()}{/^[\d.,–\s-]+$/.test(l.slice(i + 1)) ? ' см' : ''}</dd></div> : <div key={l}><dt>{l}</dt></div>; })}</dl>}
           {item.d && <p>{item.d}</p>}
           <div class="pd-m">Выложено {day(item.at)}. Возврата нет.</div>
-          {editor && <div class="pd-a">
-            <button type="button" onClick={() => openChat(`https://t.me/wertisobot?start=edit_${item.id}`)}>Изменить в боте</button>
+          {edit && <div class="pd-a">
+            <button type="button" onClick={() => { haptic.tap(); edit(item.id); }}>Изменить</button>
           </div>}
           {more.length > 0 && <section class="more"><h2>Ещё {cat ? cat.t.toLowerCase() : 'вещи'}</h2><div class="more-r">{more.map((m) => (
             <button type="button" key={m.id} onClick={() => { haptic.tap(); swap(m); }}><Img p={m.ph[0]} /><span>{m.t}</span><b>{money(m.p)}</b></button>))}</div></section>}

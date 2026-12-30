@@ -9,7 +9,7 @@ import { parsePost, parseList, guessCat } from './parse.js';
 import { savePhoto, reconcile } from './ingest.js';
 
 const ENT = { quot: '"', amp: '&', lt: '<', gt: '>', nbsp: ' ' };
-const decode = (s) => s.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
+export const decode = (s) => s.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
   .replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (m, d, x, n) => (d ? String.fromCodePoint(+d) : x ? String.fromCodePoint(parseInt(x, 16)) : ENT[n] ?? m)).trim();
 
 export function parsePage(html) {
@@ -44,7 +44,7 @@ export async function readChannel(minId, get = rt.fetch) {
   return null;
 }
 
-async function download(url, get) {
+export async function download(url, get) {
   const res = await get(url);
   if (!res.ok) throw new Error(`Фото: HTTP ${res.status}`);
   const parts = []; let size = 0;
@@ -54,7 +54,7 @@ async function download(url, get) {
   return out;
 }
 
-const norm = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, '');
+export const norm = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, '');
 const sameItem = (raw, p) => { const a = parsePost(raw); return raw && norm(a.title) === norm(p.title) && a.size === p.size; };
 
 export async function syncStock({ get = rt.fetch, batch = 12 } = {}) {

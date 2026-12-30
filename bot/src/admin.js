@@ -3,6 +3,7 @@ import { api, rt, sql } from './rt.js';
 import { APP_URL } from './config.js';
 import { all, first, run, affected, now, money, esc } from './util.js';
 import { listCats, catByKey, getProduct, getPhotos, setStatus } from './catalog.js';
+import { addCat, dropCat, dropProduct, moveCat } from './edit.js';
 import { ingest, saveTelegramPhoto } from './ingest.js';
 import { parsePost, parseSize, guessCat } from './parse.js';
 import { getSettings, setSetting, parseManager, parsePercent, saleOf, cut } from './settings.js';
@@ -34,11 +35,11 @@ async function menuView() {
   return {
     text: `<b>Админка wertiśo</b>\n\nВ наличии: ${c?.live ?? 0}\nЧерновики: ${c?.draft ?? 0}\nПродано: ${c?.sold ?? 0}\n\n${set.auto ? 'Новые посты канала наличия добавляются сами.' : 'Автодобавление из канала выключено.'}${set.sale ? `\nСейчас скидка ${set.sale}% на всё.` : ''}`,
     kb: [
+      [{ text: 'Открыть админку в аппке', web_app: { url: `${APP_URL}?admin=1` } }],
       [btn('＋ Добавить вещь', 'n')],
       [btn('Наличие', 'l:live:0:0'), btn('Черновики', 'l:draft:0:0')],
       [btn('Продано', 'l:sold:0:0'), btn('Категории', 'k')],
       [btn('Скидки', 'sl'), btn('Настройки', 'st')],
-      [{ text: 'Открыть аппку', web_app: { url: `${APP_URL}?admin=1` } }],
     ],
   };
 }
@@ -85,12 +86,6 @@ async function catView(id) {
   if (!c) return catsView();
   return { text: `<b>${esc(c.title)}</b>`, kb: [[btn('Вещи', `l:live:${id}:0`), btn('Переименовать', `kr:${id}`)], [btn('Выше', `ku:${id}`), btn('Ниже', `kw:${id}`)], [btn('Удалить', `kd:${id}`)], [btn('‹ Категории', 'k')]] };
 }
-async function moveCat(id, by) {
-  const cats = await listCats(); const i = cats.findIndex((c) => c.id === id), j = i + by;
-  if (i >= 0 && cats[j]) [cats[j], cats[i]] = [cats[i], cats[j]];
-  for (let k = 0; k < cats.length; k++) await run(sql`UPDATE cats SET ord = ${k} WHERE id = ${cats[k].id}`);
-}
-
 async function settingsView() {
   const s = await getSettings();
   return {
@@ -151,17 +146,6 @@ async function askStep(uid, chat, id, step) {
   kb.push([btn('Отменить', `n:${id}:x`)]);
   return api.sendMessage({ chat_id: chat, text: ASK[step], reply_markup: { inline_keyboard: kb } });
 }
-async function dropProduct(id) {
-  await run(sql`UPDATE products SET status = 'gone', upd = ${now()} WHERE id = ${id}`);
-  await run(sql`DELETE FROM photo_data WHERE photo_id IN (SELECT id FROM photos WHERE product_id = ${id})`);
-  await run(sql`DELETE FROM photos WHERE product_id = ${id}`);
-}
-async function addCat(title, productId) {
-  const o = await first(sql`SELECT coalesce(max(ord), 0) + 1 AS o, coalesce(max(id), 0) + 1 AS id FROM cats`);
-  await run(sql`INSERT INTO cats(id, k, title, ord) VALUES(${o.id}, '', ${title.slice(0, 40)}, ${o.o})`);
-  if (productId) await run(sql`UPDATE products SET cat_id = ${o.id}, upd = ${now()} WHERE id = ${productId}`);
-}
-
 export async function onCallback(q) {
   const uid = q.from.id, chat = q.message?.chat?.id;
   if (!chat || q.message.chat.type !== 'private') return;
@@ -240,7 +224,7 @@ export async function onCallback(q) {
     case 'ku': case 'kw': await moveCat(id, op === 'ku' ? -1 : 1); view = await catsView(); toast = op === 'ku' ? 'Поднял' : 'Опустил'; break;
     case 'kd': {
       if (b !== 'y') { view = { text: 'Удалить категорию? Вещи останутся, просто без категории.', kb: [[btn('Удалить', `kd:${id}:y`), btn('Не удалять', `k:${id}`)]] }; break; }
-      await run(sql`UPDATE products SET cat_id = 0 WHERE cat_id = ${id}`); await run(sql`DELETE FROM cats WHERE id = ${id}`); view = await catsView(); toast = 'Удалил'; break;
+      await dropCat(id); view = await catsView(); toast = 'Удалил'; break;
     }
     case 'y': toast = (await rt.build()) ? 'Сверяю, это займёт пару минут' : 'Сверка идёт по расписанию, запустить её отсюда пока нельзя'; break;
   }

@@ -4,17 +4,19 @@ import { FULL_LATER, SHARP_LATER, SHARP_NOW, SMALL_LATER, SMALL_NOW, calmDown, w
 import logo from './generated/logo.svg?inline';
 import hero from './generated/hero.webp';
 import { fullOf, smallOf, thumbOf } from './photo';
-import { load, set, useStore } from './store';
+import { editor, load, set, useStore } from './store';
+import { Admin } from './admin';
+import { askRole, knownRole } from './api';
 import { Snow } from './snow';
 import { allSizes, sizeTokens } from './format';
-import { Grid, HangerIcon, HeartIcon, Toast, TuneIcon } from './ui';
+import { Grid, GearIcon, HangerIcon, HeartIcon, Toast, TuneIcon } from './ui';
 import { Filters, type Filter } from './filters';
 import { Product } from './product';
 import type { Item } from './types';
 
 type Tab = 'stock' | 'favs';
 /** Шапка: фото с аватарки канала. Меч на фото стоит ровно за буквой «t» логотипа. */
-const Logo = ({ sale = 0 }: { sale?: number }) => <header class="top"><img class="hero" src={hero} alt="" decoding="async" ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('on'); }} onLoad={(e) => (e.currentTarget as HTMLElement).classList.add('on')} /><img class="logo" src={logo} width="1080" height="276" alt="wertiśo" />{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
+const Logo = ({ sale = 0, ban = '' }: { sale?: number; ban?: string }) => <header class="top"><img class="hero" src={hero} alt="" decoding="async" ref={(el) => { if (el?.complete && el.naturalWidth) el.classList.add('on'); }} onLoad={(e) => (e.currentTarget as HTMLElement).classList.add('on')} /><img class="logo" src={logo} width="1080" height="276" alt="wertiśo" />{ban && <p class="ban">{ban}</p>}{sale > 0 && <p class="top-s">Сейчас скидка {sale}%</p>}</header>;
 const colsFor = (w: number) => (w >= 1100 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2);
 function useCols() { const [c, s] = useState(colsFor(innerWidth)); useEffect(() => { const f = () => s(colsFor(innerWidth)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return c; }
 
@@ -47,6 +49,8 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
   const deep = useRef(Number(new URLSearchParams(location.search).get('p')) || 0);
   useEffect(() => { if (!revealed || !ready || !deep.current) return; const it = items.find((i) => i.id === deep.current); if (it) { deep.current = 0; setOpened({ item: it, from: null }); } }, [revealed, ready, items]);
 
+  const [admin, setAdmin] = useState(knownRole), [desk, setDesk] = useState(-1);
+  useEffect(() => { if (!revealed) return; const t = setTimeout(() => askRole(editor).then((a) => { setAdmin(a); if (a && editor) setDesk((d) => (d < 0 ? 0 : d)); }, () => { if (editor) setAdmin(true); }), editor ? 0 : 2500); return () => clearTimeout(t); }, [revealed]);
   const live = useMemo(() => items.filter((i) => !i.x), [items]);
   const shownCats = useMemo(() => cats.filter((c) => live.some((i) => i.c === c.id)), [cats, live]);
   const inCat = useMemo(() => (cat ? live.filter((i) => i.c === cat) : live), [live, cat]);
@@ -77,8 +81,8 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
     <div class={`app${revealed ? ' in' : ''}`}>
       <div class="scrim" ref={scrim} />
       <main class="track" data-tab={tab}>
-        <div class="page" ref={stockBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'stock' || !!opened}>
-          <Logo sale={opts.sale} />
+        <div class="page" ref={stockBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'stock' || !!opened || desk >= 0}>
+          <Logo sale={opts.sale} ban={opts.banner} />
           {ready ? <>
             <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} />
             {list.length ? <div class="field" key={`f${cat}|${filter.sizes}|${filter.sort}|${cols}`}><Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} /></div>
@@ -87,19 +91,21 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
             {list.length > 0 && <footer class="end"><p>Это всё, что есть сейчас. Новые вещи сначала выходят в канале.</p><button type="button" class="ghost" onClick={() => { haptic.tap(); openChat('https://t.me/wertisomarket'); }}>Открыть канал</button></footer>}
           </> : error ? <div class="empty"><p>{error}</p><button type="button" class="ghost" onClick={() => { haptic.tap(); set({ error: '' }); void load(true); }}>Загрузить ещё раз</button></div> : null}
         </div>
-        <div class="page" ref={favBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'favs' || !!opened}>
-          <Logo />
+        <div class="page" ref={favBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'favs' || !!opened || desk >= 0}>
+          <Logo ban={opts.banner} />
           {liked.length ? <Grid key={cols} items={liked} cols={cols} open={open} live={revealed} />
             : <div class="empty"><span class="empty-i"><HeartIcon /></span><p>Лайкни вещь, и она останется тут, даже если уйдёт вниз по каталогу.</p><button type="button" class="ghost" onClick={() => pickTab('stock')}>Смотреть наличие</button></div>}
         </div>
       </main>
-      {opts.snow && revealed && !opened && <Snow />}
-      <nav class="tabs" data-tab={tab} aria-label="Разделы">
+      {opts.snow && revealed && !opened && desk < 0 && <Snow />}
+      <nav class={`tabs${admin ? ' three' : ''}`} data-tab={tab} aria-label="Разделы">
         <span class="tabs-p" />
         <button type="button" aria-current={tab === 'stock' ? 'page' : undefined} onClick={() => pickTab('stock')}><HangerIcon />Наличие</button>
         <button type="button" aria-current={tab === 'favs' ? 'page' : undefined} onClick={() => pickTab('favs')}><HeartIcon />Избранное{liked.length > 0 && <em key={liked.length}>{liked.length}</em>}</button>
+        {admin && <button type="button" class="gear" aria-label="Админка" onClick={() => { haptic.tap(); setDesk(0); }}><GearIcon /></button>}
       </nav>
-      {opened && <Product key={opened.item.id} item={items.find((i) => i.id === opened.item.id) ?? opened.item} from={opened.from} close={() => setOpened(null)} swap={(item) => setOpened({ item, from: null })} />}
+      {desk >= 0 && <Admin start={desk} close={() => setDesk(-1)} />}
+      {opened && <Product key={opened.item.id} item={items.find((i) => i.id === opened.item.id) ?? opened.item} from={opened.from} close={() => setOpened(null)} swap={(item) => setOpened({ item, from: null })} edit={admin ? (id) => { setOpened(null); setDesk(id); } : undefined} />}
       {tuning && <Filters value={filter} sizes={allSizes(inCat)} count={list.length} change={(f) => { setFilter(f); toRail(); }} close={() => setTuning(false)} />}
       <Toast />
     </div>

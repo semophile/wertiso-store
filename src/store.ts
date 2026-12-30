@@ -2,7 +2,7 @@ import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { cloudGet, cloudSet, haptic } from './tg';
 import type { Catalog, Item, Settings } from './types';
 
-const DEFAULTS: Settings = { snow: false, manager: 'xx3uew', sale: 0 };
+const DEFAULTS: Settings = { snow: false, manager: 'xx3uew', sale: 0, banner: '' };
 type State = Catalog & { set: Settings; favs: number[]; ready: boolean; error: string; toast: { text: string; action?: string; run?: () => void; n: number } | null };
 let state: State = { set: DEFAULTS, cats: [], items: [], favs: [], ready: false, error: '', toast: null };
 const subs = new Set<() => void>();
@@ -21,11 +21,10 @@ export function useStore<T>(sel: (s: State) => T): T {
 export const BASE = import.meta.env.BASE_URL;
 const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T; } catch { return null; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } };
-export const CACHE = 'wertiso:catalog', FAVS = 'wertiso:favs', ADMIN = 'wertiso:admin';
+export const CACHE = 'wertiso:catalog', FAVS = 'wertiso:favs';
 
-/** Ссылка из админки бота включает кнопку правки. Сама правка идёт в боте, и он проверяет, кто пишет. */
-if (new URLSearchParams(location.search).has('admin')) write(ADMIN, true);
-export const editor = read<boolean>(ADMIN) === true;
+/** Кнопка из бота открывает аппку сразу в админке. Права всё равно проверяет сервер. */
+export const editor = new URLSearchParams(location.search).has('admin');
 
 let loadedAt = 0, raw = '', loading: Promise<void> | null = null;
 /** Сначала показываем прошлый каталог, свежий подменяет его, как только придёт. */

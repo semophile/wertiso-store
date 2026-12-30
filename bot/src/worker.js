@@ -1,6 +1,9 @@
 // Бот @wertisobot и база каталога. Витрина лежит на GitHub Pages, сюда покупатели не ходят.
 import { rt } from './rt.js';
 import { handle } from './update.js';
+import { appApi } from './app.js';
+
+const CORS = { 'access-control-allow-origin': 'https://semophile.github.io', 'access-control-allow-headers': 'content-type, x-init', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'Origin' };
 
 const enc = new TextEncoder();
 async function same(a, b) {
@@ -35,6 +38,10 @@ function bind(env) {
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    if (path.startsWith('/app/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      if (req.method === 'POST') { bind(env); const [status, body] = await appApi(req, path, env.BOT_TOKEN); return Response.json(body, { status, headers: CORS }); }
+    }
     if (req.method !== 'POST') return new Response('ok');
     if (path === '/tg') {
       if (!(await same(req.headers.get('x-telegram-bot-api-secret-token'), env.HOOK_SECRET))) return new Response(null, { status: 403 });
@@ -51,6 +58,7 @@ export default {
         const op = { all: async () => ({ rows: await rt.db.all(b.q) }), get: async () => ({ row: await rt.db.get(b.q) }), run: () => rt.db.run(b.q) }[b.mode];
         if (op) return Response.json(await op());
       }
+      if (path === '/ai') return Response.json({ out: await env.AI.run(b.model, b.input) });
       if (path === '/notify') { await rt.notify(String(b.text).slice(0, 3500)); return Response.json({ ok: true }); }
     } catch (e) { return Response.json({ error: String(e.message) }, { status: 500 }); }
     return new Response(null, { status: 404 });

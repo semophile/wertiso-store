@@ -2,14 +2,14 @@
 // SKIP: если витрина уже такая же, публиковать заново не нужно.
 import fs from 'node:fs'; import { createHash } from 'node:crypto'; import sharp from 'sharp';
 import { rt, sql } from '../bot/src/rt.js';
-import { APP_URL } from '../bot/src/config.js'; import { exportCatalog } from '../bot/src/catalog.js'; import { syncStock } from '../bot/src/sync.js';
+import { APP_URL } from '../bot/src/config.js'; import { exportCatalog } from '../bot/src/catalog.js'; import { syncStock } from '../bot/src/sync.js'; import { readComments } from '../bot/src/comments.js';
 
 const { WORKER_URL, SYNC_SECRET, GITHUB_OUTPUT, GITHUB_EVENT_NAME } = process.env;
 if (!WORKER_URL || !SYNC_SECRET) throw new Error('Нужны WORKER_URL и SYNC_SECRET');
 async function call(path, body, tries = 3) {
   for (let i = 1; ; i++) {
     try {
-      const r = await fetch(WORKER_URL + path, { method: 'POST', headers: { 'x-key': SYNC_SECRET, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+      const r = await fetch(WORKER_URL + path, { method: 'POST', headers: { 'x-key': SYNC_SECRET, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(path === '/ai' ? 60000 : 20000) });
       if (!r.ok) throw new Error(`${path}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`); return await r.json();
     } catch (e) { if (i >= tries) throw e; await new Promise((ok) => setTimeout(ok, 1500 * i)); }
   }
@@ -23,11 +23,17 @@ rt.fetch = (u, o) => fetch(u, { ...o, signal: AbortSignal.timeout(20000) });
 const s = await syncStock(); console.log('сверка:', JSON.stringify(s));
 if (!s.ok) console.log('::warning::Канал не прочитался, собираю из базы как есть');
 
+// Замеры и фото из комментариев. Сбой здесь не должен мешать выпуску каталога
+rt.ai = async (model, input) => (await call('/ai', { model, input }, 2)).out;
+const dhash = async (u) => { const d = await sharp(u).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer(); let s = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) s += d[y * 9 + x] > d[y * 9 + x + 1] ? 1 : 0; return s; };
+const load = async (f) => { if (f.b) return fs.existsSync(`public/p/${f.b}.jpg`) ? fs.readFileSync(`public/p/${f.b}.jpg`) : null; const r = await rt.db.get(sql`SELECT data FROM photo_data WHERE photo_id = ${f.id}`); return r ? Buffer.from(r.data, 'base64') : null; };
+await readComments({ load, hash: dhash, far: (a, b) => [...a].filter((c, i) => c !== b[i]).length }).then((r) => console.log('комментарии:', JSON.stringify(r)), (e) => console.log(`::warning::Комментарии не разобраны: ${e.message}`));
+
 const OUT = 'public/p', MEDIA = '.media'; fs.mkdirSync(MEDIA, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 const have = Object.fromEntries(fs.readdirSync(MEDIA).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(`${MEDIA}/${f}`, 'utf8'))]));
 const cat = await exportCatalog();
 for (const it of cat.items) for (let k = 0; k < it.ph.length; k++) {
-  const { i, ...p } = it.ph[k]; if (p.b) { it.ph[k] = p; continue; }
+  const { i, n: nm, ...p } = it.ph[k]; if (p.b) { it.ph[k] = p; continue; }
   // Фото из базы: исходный файл байт в байт плюс превью для сетки
   if (!have[i]) {
     const row = await rt.db.get(sql`SELECT data FROM photo_data WHERE photo_id = ${i}`); if (!row) { it.ph[k] = null; continue; }
@@ -37,6 +43,7 @@ for (const it of cat.items) for (let k = 0; k < it.ph.length; k++) {
     have[i] = { b, w, h, l: (await sharp(buf).resize(14).webp({ quality: 30 }).toBuffer()).toString('base64') }; fs.writeFileSync(`${MEDIA}/${i}.json`, JSON.stringify(have[i]));
   }
   for (const e of ['jpg', 'webp']) fs.copyFileSync(`${MEDIA}/${have[i].b}.${e}`, `${OUT}/${have[i].b}.${e}`);
+  if (nm !== have[i].b) await rt.db.run(sql`UPDATE photos SET nm = ${have[i].b} WHERE id = ${i}`); // админке в аппке нужно имя файла
   it.ph[k] = have[i];
 }
 for (const it of cat.items) it.ph = it.ph.filter(Boolean);

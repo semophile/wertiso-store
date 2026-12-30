@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { DatabaseSync } from 'node:sqlite'; import { execFileSync } from 'node:child_process';
 import { rt, sql } from '../bot/src/rt.js'; import { parsePost, parseList, guessCat } from '../bot/src/parse.js'; import { ITEMS, CATS } from '../data/seed_data.js';
 import { syncStock, parsePage } from '../bot/src/sync.js'; import { exportCatalog, setStatus } from '../bot/src/catalog.js'; import { handle } from '../bot/src/update.js'; import worker from '../bot/src/worker.js';
-import { STOCK_CHANNEL_ID } from '../bot/src/config.js'; import { getSettings, setSetting, parseManager, parsePercent, cut } from '../bot/src/settings.js';
+import { STOCK_CHANNEL_ID } from '../bot/src/config.js'; import { createHmac } from 'node:crypto'; import { parseMeasures, aiMeasures, parseComments, readComments } from '../bot/src/comments.js'; import { getSettings, setSetting, parseManager, parsePercent, cut } from '../bot/src/settings.js';
 
 const SCHEMA = fs.readFileSync(new URL('../bot/schema.sql', import.meta.url), 'utf8'), SEED = execFileSync(process.execPath, ['scripts/seed-sql.mjs'], { encoding: 'utf8' });
 const calls = [], replies = {}; let lite, builds = 0, canBuild = true; const said = [];
@@ -138,9 +138,9 @@ test('скидки: общая, личная, исключение, округл
   assert.equal(cut(3900, 15), 3320); assert.equal(cut(0, 50), 0); assert.equal(cut(10, 90), 10); assert.deepEqual(['20', '-20 %', '95', '0', 'x'].map(parsePercent), [20, 20, null, null, null]);
 });
 test('настройки: снег, автодобавление, менеджер', async () => {
-  seed(); const { tap, say } = admin(); assert.deepEqual((await exportCatalog()).set, { snow: true, manager: 'xx3uew', sale: 0 });
+  seed(); const { tap, say } = admin(); assert.deepEqual((await exportCatalog()).set, { snow: true, manager: 'xx3uew', sale: 0, banner: '' });
   await tap('st:snow:0'); await tap('st:manager'); await say('не ник!'); assert.equal((await getSettings()).manager, 'xx3uew'); await say('https://t.me/new_seller');
-  assert.deepEqual((await exportCatalog()).set, { snow: false, manager: 'new_seller', sale: 0 }); calls.length = 0;
+  assert.deepEqual((await exportCatalog()).set, { snow: false, manager: 'new_seller', sale: 0, banner: '' }); calls.length = 0;
   await onMessage({ chat: { id: 5, type: 'private' }, from: { id: 5 }, message_id: 1, text: '/start' }); assert.match(calls.at(-1).params.caption, /@new_seller/); assert.equal(parseManager('ab'), null);
   await tap('st:auto:0'); const fresh = { id: 1690, date: '2026-12-27T10:00:00+00:00', text: 'Новая куртка\nSize M\n7.000₽' }, gone = POSTS.filter((p) => p.id !== 1670);
   assert.equal((await syncStock({ get: net([...gone, fresh]) })).added.length, 0); assert.equal((await syncStock({ get: net([...gone, fresh]) })).sold.length, 1);
@@ -163,10 +163,10 @@ test('ручное добавление: подпись разбирается �
   await tap('n'); await tap('n'); await tap('n'); assert.equal((await one(sql`SELECT count(*) AS c FROM products WHERE title = '' AND status = 'draft'`)).c, 1);
   id = Number(buttons()[0].callback_data.split(':')[1]); await tap(`n:${id}:x`); assert.equal((await one(sql`SELECT count(*) AS c FROM products WHERE title = '' AND status = 'draft'`)).c, 0);
 });
-test('головные уборы определяются сами', () => { for (const [t, k] of [['Кепка Von Dutch', 'hats'], ['Balaclava Raf', 'hats'], ['Шапка Carhartt', 'hats'], ['Сумка Prada', 'acc'], ['Ремень Diesel', 'acc'], ['Winter Jacket', 'outer']]) assert.equal(guessCat(t), k, t); });
+test('головные уборы определяются сами', () => { for (const [t, k] of [['Кепка Von Dutch', 'hats'], ['Balaclava Raf', 'hats'], ['Шапка Carhartt', 'hats'], ['Сумка Prada', 'bags'], ['True Religion Shorts', 'shorts'], ['Джинсовые шорты', 'shorts'], ['Carhartt Pants', 'bottoms'], ['Ремень Diesel', 'acc'], ['Winter Jacket', 'outer']]) assert.equal(guessCat(t), k, t); });
 test('категории: порядок, переименование, удаление', async () => {
   seed(); const { tap, say } = admin(); const names = async () => (await exportCatalog()).cats.map((c) => c.t); await tap('kw:1'); assert.deepEqual((await names()).slice(0, 2), ['Худи и кофты', 'Куртки']); await tap('ku:1'); assert.equal((await names())[0], 'Куртки');
-  await tap('ku:1'); assert.equal((await names())[0], 'Куртки'); await tap('kr:5'); await say('Футболки и лонги'); assert.ok((await names()).includes('Футболки и лонги')); await tap('kd:6:y'); assert.equal((await names()).length, 6); assert.equal((await live()).length, 60);
+  await tap('ku:1'); assert.equal((await names())[0], 'Куртки'); await tap('kr:5'); await say('Футболки и лонги'); assert.ok((await names()).includes('Футболки и лонги')); await tap('kd:6:y'); assert.equal((await names()).length, 8); assert.equal((await live()).length, 60);
 });
 test('кнопки: все подписи влезают в лимит Telegram, каждый экран открывается', async () => {
   seed(); const { tap } = admin(); await tap('v:60:30'); for (const d of ['a', 'st', 'sl', 'l:sale:0:0', 'l:live:0:0', 'l:draft:0:0', 'k', 'k:1', 'v:60', 'p:60', 'c:60', 'st:manager', 'sl:own', 'v:60:own']) { const n = calls.length; await tap(d); assert.ok(calls.slice(n).some((c) => /^(send|edit)/.test(c.method)), d); }
@@ -179,3 +179,32 @@ test('воркер: чужие запросы не проходят', async () =
   assert.equal((await worker.fetch(new Request('https://x/sql', { method: 'POST', headers: { 'x-key': 's' }, body: '{}' }), { HOOK_SECRET: 'h' })).status, 403);
 });
 test('разбор страницы t.me', () => { const r = parsePage(html(POSTS.slice(-3))); assert.equal(r.length, 3); assert.equal(r[2].text, POSTS.at(-1).text.trim()); });
+
+test('замеры: реальные комментарии продавца', () => {
+  const T = { '39пп\n100длина\n20выход': 'Полупояс: 39|Длина: 100|Выход: 20', 'пп 42/38 есть кнопки для регулировки,\nдлина105\nвыход19': 'Полупояс: 42–38|Длина: 105|Выход: 19', 'г58\nд59\nр70': 'Грудь: 58|Рукав: 70|Длина: 59', 'грудь51\nдлина76\n83сзади\nрукав72': 'Грудь: 51|Рукав: 72|Длина: 76', '53грудь\n63 длина\n71рукав': 'Грудь: 53|Рукав: 71|Длина: 63', 'пп 39 тянется еще тк резинка\nдлина91\nвыхлд15': 'Полупояс: 39|Длина: 91|Выход: 15', 'пп44-45\nдлина117\nвыход 33': 'Полупояс: 44–45|Длина: 117|Выход: 33', '44-45пп\n101длина\n22выход\nна рост 170-180+-': 'Полупояс: 44–45|Длина: 101|Выход: 22|На рост: 170–180', '45грудь\n82длина\n69рукав от горла': 'Грудь: 45|Рукав: 69|Длина: 82', '37пп\n110длина\n27вых': 'Полупояс: 37|Длина: 110|Выход: 27', '45пп\nдлина95(можно распороть низа и сделать +3см)\n24выход': 'Полупояс: 45|Длина: 95|Выход: 24' };
+  for (const k in T) assert.equal(parseMeasures(k).replace(/\n/g, '|'), T[k], k);
+  assert.equal(parseMeasures('38\n104\n28', 'bottoms'), 'Полупояс: 38\nДлина: 104\nВыход: 28'); assert.equal(parseMeasures('38\n104\n28', 'shoes'), '');
+  for (const x of ['850 есть', 'фит на 175', '1000\n( кента ставка )', 'сморя че там у тя', '+- такие же, но хуже. на рубли ~ 9500', 'я 175 68 смог надеть']) assert.equal(parseMeasures(x), '', x);
+});
+test('нейронка: выдуманные числа не проходят', async () => {
+  rt.ai = async () => ({ response: '{"measures":{"Стелька":"24.5"}}' }); assert.equal(await aiMeasures('ориентировочно 24.5+-', 'Боты'), 'Стелька: 24.5'); rt.ai = async () => ({ response: '{"measures":{"Стелька":"27"}}' }); assert.equal(await aiMeasures('ориентировочно 24.5+-', 'Боты'), '');
+  rt.ai = async () => ({ response: 'не знаю' }); assert.equal(await aiMeasures('около 50', 'x'), ''); rt.ai = null;
+});
+test('комментарии: только продавец, замеры и фото попадают к вещи один раз, удалённое не возвращается', async () => {
+  seed(); const wrap = (id, who, body) => `<div class="tgme_widget_message_wrap js-widget_message_wrap"><div data-post-id="${id}"><a class="tgme_widget_message_author_name" href="https://t.me/${who}"><span>N</span></a>${body}</div></div>`, txt = (s) => `<div class="tgme_widget_message_text js-message_text" dir="auto">${s.replace(/\n/g, '<br/>')}</div>`, pic = (n) => `<a class="tgme_widget_message_photo_wrap x" style="background-image:url('https://cdn/${n}.jpg')" href="https://t.me/chat/${n}?single"></a>`;
+  const disc = wrap(501, 'xx3uew', pic(501) + pic(502)) + wrap(503, 'xx3uew', txt('42пп\n107длина\n20выход')) + wrap(504, 'buyer', txt('50пп\n90длина\n10выход') + pic(504)); const main = net(POSTS.filter((p) => p.id === 1666).map((p) => ({ ...p, date: new Date().toISOString() })));
+  const get = async (u) => (u.includes('discussion=1') ? { ok: true, text: async () => disc } : u.includes('/s/') ? main(u) : main(u)); let n = 0; const asked = []; rt.ai = async (m, x) => { asked.push(x); return { response: `{"same":${asked.length === 1}}` }; }; const o = { get, load: async () => JPG, hash: async () => String(n++), far: () => 60, pages: 1 };
+  const r = await readComments(o); const p = await byTitle('True Religion Snake Jeans'); assert.equal(p.meas, 'Полупояс: 42\nДлина: 107\nВыход: 20'); assert.deepEqual([r.photos.length, r.skipped], [1, 1]); assert.equal((await one(sql`SELECT count(*) AS c FROM photos WHERE product_id = ${p.id}`)).c, 3); assert.match(said.at(-1), /Snake Jeans/);
+  await db.run(sql`DELETE FROM photos WHERE uniq = 'k:501'`); const again = await readComments(o); assert.deepEqual([again.photos.length, again.measures.length], [0, 0]); assert.equal((await live()).find((i) => i.id === p.id).e, p.meas); rt.ai = null;
+});
+const TOKEN = '1:test', init = (id, at = Math.floor(Date.now() / 1000), key = TOKEN) => { const q = new URLSearchParams({ auth_date: String(at), query_id: 'x', user: JSON.stringify({ id, first_name: 'Тест' }) }); const s = [...q].map(([k, v]) => `${k}=${v}`).sort().join('\n'); q.set('hash', createHmac('sha256', createHmac('sha256', 'WebAppData').update(key).digest()).update(s).digest('hex')); return q.toString(); };
+test('админка в аппке: подпись, доступ и полный путь вещи', async () => {
+  const { appApi } = await import('../bot/src/app.js'); seed(); const req = (path, body, i = init(ADMIN)) => appApi(new Request('https://x' + path, { method: 'POST', headers: { 'x-init': i }, body: body instanceof Uint8Array ? body : JSON.stringify(body ?? {}) }), path.split('?')[0], TOKEN), op = async (o, x = {}) => { const [s, b] = await req('/app/do', { op: o, ...x }); return s === 200 ? b : b.error; };
+  assert.equal((await req('/app/do', { op: 'all' }, init(5)))[0], 403); assert.equal((await req('/app/me', {}, init(5)))[1].admin, false); assert.equal((await req('/app/me'))[1].admin, true);
+  for (const bad of ['', 'x=1', init(ADMIN, 1), init(ADMIN, undefined, '2:other'), init(5).replace('%3A5%2C', `%3A${ADMIN}%2C`)]) assert.equal((await req('/app/do', { op: 'all' }, bad))[0], 401);
+  const { id } = await op('save', { item: { t: 'Кожанка', p: 5000, s: 'м-л', c: 1, me: 'Грудь: 55' } }); assert.match(await op('status', { id, status: 'live' }), /добавь фото/); const up = await req(`/app/upload?id=${id}`, JPG); assert.equal(up[0], 200); const up2 = await req(`/app/upload?id=${id}`, JPG); assert.equal((await req(`/app/upload?id=${id}`, new Uint8Array(9)))[0], 400);
+  await op('photoOrder', { id, ids: [up2[1].photo, up[1].photo] }); await op('status', { id, status: 'live' }); const it = (await live()).find((i) => i.id === id); assert.deepEqual([it.t, it.s, it.p, it.e, it.ph.map((p) => p.i)], ['Кожанка', 'M-L', 5000, 'Грудь: 55', [up2[1].photo, up[1].photo]]); assert.equal((await byTitle('Кожанка')).meas_by, 'hand');
+  await op('photoDrop', { id, photo: up[1].photo }); assert.match(await op('photoDrop', { id, photo: up2[1].photo }), /последнее фото/); assert.match(await op('save', { item: { id, t: ' ' } }), /пустым/); assert.match(await op('save', { item: { id, p: -5 } }), /число/); await op('save', { item: { id, sale: 20 } }); assert.equal((await live()).find((i) => i.id === id).p, 4000);
+  await op('set', { k: 'banner', v: ' Бесплатная  доставка сегодня ' }); assert.equal((await exportCatalog()).set.banner, ''); await op('set', { k: 'banner_on', v: true }); assert.equal((await exportCatalog()).set.banner, 'Бесплатная доставка сегодня'); assert.match(await op('set', { k: 'BOT_TOKEN', v: 'x' }), /Неизвестная/); assert.match(await op('set', { k: 'manager', v: 'не ник' }), /юзернейм/); assert.match(await op('constructor'), /Неизвестная/);
+  const c = await op('catAdd', { title: 'Сеты' }); await op('catName', { id: c.id, title: 'Костюмы' }); await op('catMove', { id: c.id, by: -1 }); assert.equal((await exportCatalog()).cats.at(-2).t, 'Костюмы'); await op('catDrop', { id: c.id }); const s = await op('all'); assert.equal(s.items.length, 61); assert.equal(s.cats.length, CATS.length); await op('drop', { id }); assert.equal((await op('all')).items.length, 60);
+});
