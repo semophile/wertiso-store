@@ -1,16 +1,25 @@
 // Связь админки с сервером. Кто пишет, сервер проверяет по подписи Telegram.
 import { inTelegram, tg } from './tg';
-const API = 'https://wertiso-api.pages.dev/app/';
+// Один и тот же вход под тремя адресами: DNS некоторых VPN и провайдеров открывает не все. Рабочий запоминаем
+const HOSTS = ['https://app.wertiso-api.pages.dev/app/', 'https://wertiso-api.pages.dev/app/', 'https://wertiso-bot.mocalovandreevic.workers.dev/app/'];
+let host = 0;
 export type AItem = { id: number; t: string; d: string; s: string; p: number; sale: number; c: number; st: 'live' | 'draft' | 'sold'; me: string; ph: { i: number; b: string }[] };
 export type ASet = { snow: boolean; auto: boolean; sale: number; manager: string; banner_on: boolean; banner: string; comments: boolean };
 export type AState = { cats: { id: number; t: string }[]; items: AItem[]; set: ASet };
 
+let found = false;
+/** Кто первым ответил, с тем и работаем. Сами правки по нескольку раз не отправляем, чтобы не было дублей. */
+async function probe() {
+  const ask = (h: string, i: number) => new Promise<number>((ok, no) => { const c = new AbortController(), t = setTimeout(() => { c.abort(); no(); }, 9000); setTimeout(() => fetch(`${h}me`, { method: 'POST', headers: { 'x-init': tg!.initData, 'content-type': 'application/json' }, body: '{}', signal: c.signal }).then((r) => { clearTimeout(t); if (r.ok || r.status === 401) ok(i); else no(); }, no), i * 700); });
+  try { host = await Promise.any(HOSTS.map(ask)); found = true; } catch { throw new Error('Нет связи с сервером. Попробуй ещё раз или смени VPN'); }
+}
+
 export async function api<T>(path: string, body: object | Blob = {}): Promise<T> {
   if (!inTelegram) throw new Error('Админка открывается только в Telegram');
-  const file = body instanceof Blob, stop = new AbortController(), t = setTimeout(() => stop.abort(), file ? 90_000 : 25_000);
-  let r: Response;
-  try { r = await fetch(API + path, { method: 'POST', headers: { 'x-init': tg!.initData, 'content-type': file ? 'image/jpeg' : 'application/json' }, body: file ? await body.arrayBuffer() : JSON.stringify(body), signal: stop.signal }); }
-  catch { throw new Error('Нет связи с сервером. Попробуй ещё раз или смени VPN'); } finally { clearTimeout(t); }
+  const file = body instanceof Blob, data = file ? await body.arrayBuffer() : JSON.stringify(body); if (!found) await probe();
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), file ? 90_000 : 25_000); let r: Response;
+  try { r = await fetch(HOSTS[host] + path, { method: 'POST', headers: { 'x-init': tg!.initData, 'content-type': file ? 'image/jpeg' : 'application/json' }, body: data, signal: stop.signal }); }
+  catch { found = false; throw new Error('Нет связи с сервером. Попробуй ещё раз или смени VPN'); } finally { clearTimeout(t); }
   const j = await r.json().catch(() => ({})) as T & { error?: string }; if (!r.ok) throw new Error(j.error ?? 'Сервер споткнулся, попробуй ещё раз'); return j;
 }
 export const act = <T = { ok: true }>(op: string, x: object = {}) => api<T>('do', { op, ...x });

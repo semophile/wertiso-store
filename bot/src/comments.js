@@ -58,13 +58,15 @@ export function parseComments(html, seller) {
 }
 
 /** load(photo) → байты фото вещи, hash(bytes) → отпечаток, far(a, b) → насколько картинки разные. */
-export async function readComments({ get = rt.fetch, load, hash, far, pages = 5 } = {}) {
+export async function readComments({ get = rt.fetch, load, hash, far, pages = 5, budget = 150_000 } = {}) {
+  const from = Date.now(), late = () => Date.now() - from > budget; // остальное разберём в следующую сборку
   const set = await getSettings(), stat = { posts: 0, measures: [], photos: [], skipped: 0 }; if (!set.comments) return { off: true };
   const posts = []; let before = 0;
   for (let i = 0; i < pages; i++) { const r = await get(`https://t.me/s/${MAIN_CHANNEL}${before ? `?before=${before}` : ''}`); if (!r.ok) break; const page = parsePage(await r.text()); if (!page.length) break; posts.push(...page); before = Math.min(...page.map((p) => p.id)); if (before <= 1) break; }
   posts.sort((a, b) => b.id - a.id);
   const goods = await all(sql`SELECT p.id, p.title, p.size, p.meas, p.meas_by, c.k AS cat FROM products p LEFT JOIN cats c ON c.id = p.cat_id WHERE p.status = 'live'`), done = new Set((await all(sql`SELECT msg FROM notes`)).map((r) => r.msg));
   for (const g of goods) {
+    if (late()) { stat.more = true; break; }
     const post = posts.find((p) => { const x = parsePost(p.text); return !x.sold && x.title && norm(x.title) === norm(g.title) && (!x.size || !g.size || norm(x.size) === norm(g.size)); });
     if (!post || (now() - post.at > 21 * 86400)) continue;
     const res = await get(`https://t.me/${MAIN_CHANNEL}/${post.id}?embed=1&discussion=1&comments_limit=50`); if (!res.ok) continue; stat.posts++;
@@ -76,7 +78,7 @@ export async function readComments({ get = rt.fetch, load, hash, far, pages = 5 
         if (ok) await run(sql`INSERT OR IGNORE INTO notes(msg, product_id, at) VALUES(${`t:${c.id}`}, ${g.id}, ${now()})`);
       }
       for (const ph of c.photos) {
-        if (done.has(`p:${ph.id}`)) continue;
+        if (done.has(`p:${ph.id}`) || late()) continue;
         try {
           if (!have) { have = []; const rows = await all(sql`SELECT id, b FROM photos WHERE product_id = ${g.id} ORDER BY ord, id`); for (const r of rows) { const u = await load(r); if (!u) continue; main ??= u; have.push(await hash(u)); } count = rows.length; }
           const bytes = await download(ph.url, get), h = await hash(bytes); let add = main && count < 12 && !have.some((x) => far(x, h) <= 9);
