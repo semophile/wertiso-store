@@ -92,7 +92,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
           </> : error ? <div class="empty"><p>{error}</p><button type="button" class="ghost" onClick={() => { haptic.tap(); set({ error: '' }); void load(true); }}>Загрузить ещё раз</button></div> : null}
         </div>
         <div class="page" ref={favBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'favs' || !!opened || desk >= 0}>
-          <Logo ban={opts.banner} />
+          <Logo sale={opts.sale} ban={opts.banner} />
           {liked.length ? <Grid key={cols} items={liked} cols={cols} open={open} live={revealed} />
             : <div class="empty"><span class="empty-i"><HeartIcon /></span><p>Лайкни вещь, и она останется тут, даже если уйдёт вниз по каталогу.</p><button type="button" class="ghost" onClick={() => pickTab('stock')}>Смотреть наличие</button></div>}
         </div>

@@ -30,14 +30,18 @@ else if (!drop || drop.playState === 'finished') { landed = true; } else drop.fi
 async function reveal() {
   if (revealed || !ready || !landed) return; revealed = true; draw();
   // Первые фото должны быть на месте до открытия, но долго не ждём: у остальных есть подложка
+  // Логотип шапки готовим заранее, иначе при подмене он на кадр пропадает
+  await Promise.race([Promise.all([...root.querySelectorAll<HTMLImageElement>('.logo')].map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 200))]);
   const first = [...root.querySelectorAll<HTMLImageElement>('.page img[fetchpriority="high"]')].slice(0, 4);
   await Promise.race([Promise.all(first.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 220))]);
-  const target = root.querySelector('.logo')!.getBoundingClientRect(), from = logo.getBoundingClientRect();
+  const from = logo.getBoundingClientRect(), pose = () => { const t = root.querySelector('.logo')!.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - from.left - from.width / 2}px, ${t.top + t.height / 2 - from.top - from.height / 2}px) scale(${t.width / from.width})`; };
   root.classList.add('show');
   if (!calm) {
     const o = { duration: 560 / pace, easing: 'cubic-bezier(.65,0,.15,1)', fill: 'forwards' as const };
     splash.classList.add('go');
-    await logo.animate([{ transform: 'none' }, { transform: `translate(${target.left + target.width / 2 - from.left - from.width / 2}px, ${target.top + target.height / 2 - from.top - from.height / 2}px) scale(${target.width / from.width})` }], o).finished;
+    let at = pose(); await logo.animate([{ transform: 'none' }, { transform: at }], o).finished;
+    // Telegram мог за это время сдвинуть шапку (полный экран, вырез): плавно доезжаем, а не прыгаем
+    for (let n = 0; n < 3 && pose() !== at; n++) { const was = at; at = pose(); await logo.animate([{ transform: was }, { transform: at }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).finished; }
   }
   root.classList.add('done'); splash.remove();
 }

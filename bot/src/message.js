@@ -31,6 +31,6 @@ export async function onMessage(m) {
   if (admin && cmd?.[1] === 'start') {
     await api.setMyCommands({ commands: [{ command: 'start', description: 'Открыть наличие' }, { command: 'admin', description: 'Админка' }], scope: { type: 'chat', chat_id: chat } }).catch(() => {});
   }
-  try { return await api.sendPhoto({ chat_id: chat, photo: `${APP_URL}brand/banner.jpg?2`, caption, reply_markup: { inline_keyboard } }); }
+  try { return await api.sendPhoto({ chat_id: chat, photo: `${APP_URL}brand/banner.jpg?3`, caption, reply_markup: { inline_keyboard } }); }
   catch (e) { console.warn(e.description ?? e.message); return api.sendMessage({ chat_id: chat, text: caption, reply_markup: { inline_keyboard } }); }
 }
