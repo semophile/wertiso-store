@@ -37,6 +37,8 @@ jobs:
           path: .media
           key: media-${{ github.run_id }}
           restore-keys: media-
+      - name: Инструмент для музыки
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
       - name: Сверка с каналом
         id: catalog
         run: node scripts/publish.mjs

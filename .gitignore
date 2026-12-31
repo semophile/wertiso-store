@@ -12,3 +12,4 @@ src/generated/.tmp
 .env*
 seed.sql
 public/p/*.s.webp
+public/m/

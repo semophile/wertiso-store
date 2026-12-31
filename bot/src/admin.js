@@ -4,6 +4,7 @@ import { APP_URL } from './config.js';
 import { all, first, run, affected, now, money, esc } from './util.js';
 import { listCats, catByKey, getProduct, getPhotos, setStatus } from './catalog.js';
 import { addCat, dropCat, dropProduct, moveCat } from './edit.js';
+import { addTrack, audioOf, dropTrack, listTracks, trackName } from './music.js';
 import { ingest, saveTelegramPhoto } from './ingest.js';
 import { parsePost, parseSize, guessCat } from './parse.js';
 import { getSettings, setSetting, parseManager, parsePercent, saleOf, cut } from './settings.js';
@@ -40,6 +41,7 @@ async function menuView() {
       [btn('Наличие', 'l:live:0:0'), btn('Черновики', 'l:draft:0:0')],
       [btn('Продано', 'l:sold:0:0'), btn('Категории', 'k')],
       [btn('Скидки', 'sl'), btn('Настройки', 'st')],
+      [btn('Музыка', 'mu')],
     ],
   };
 }
@@ -97,6 +99,15 @@ async function settingsView() {
       [btn('Сверить с каналом сейчас', 'y')],
       [btn('‹ Меню', 'a')],
     ],
+  };
+}
+
+async function musicView() {
+  const [s, l] = await Promise.all([getSettings(), listTracks()]);
+  return {
+    text: `<b>Музыка в аппке</b>\n\n${s.music ? 'Включена' : 'Выключена'}, громкость ${s.volume}%\nТреков: ${l.length}\n\nЧтобы добавить трек, просто перешли его сюда. Начинает играть с первого касания экрана, покупатель может выключить. Нажми на трек, чтобы убрать.`,
+    kb: [...l.map((t) => [btn(`${t.bad ? '⚠️ ' : t.nm ? '' : '⏳ '}${trackName(t).slice(0, 44)}`, `mu:t:${t.id}`)]),
+      [20, 35, 50, 75].map((v) => btn(`${s.volume === v ? '✓ ' : ''}${v}%`, `mu:v:${v}`)), [btn(s.music ? 'Выключить музыку' : 'Включить музыку', `mu:on:${s.music ? 0 : 1}`)], [btn('‹ Меню', 'a')]],
   };
 }
 
@@ -176,6 +187,14 @@ export async function onCallback(q) {
       if (a === 'manager') { await setSess(uid, { a: 'manager' }); view = { text: 'Пришли юзернейм нового менеджера, например @xx3uew. На него ведёт кнопка «Написать продавцу».', kb: [[btn('Отмена', 'st')]] }; break; }
       if (['snow', 'auto'].includes(a) && ['0', '1'].includes(b)) { await setSetting(a, b); changed = true; toast = a === 'snow' ? (b === '1' ? 'Снег пойдёт' : 'Снег выключен') : b === '1' ? 'Автодобавление включено' : 'Автодобавление выключено'; }
       view = await settingsView(); break;
+    }
+    case 'mu': {
+      const n = Number(b);
+      if (a === 't') { const t = (await listTracks()).find((x) => x.id === n); view = t ? { text: `Убрать «${esc(trackName(t))}»?`, kb: [[btn('Убрать', `mu:x:${n}`), btn('Оставить', 'mu')]] } : await musicView(); break; }
+      if (a === 'x') { await dropTrack(n); changed = true; toast = 'Трек убран'; }
+      if (a === 'v' && n >= 5 && n <= 100) { await setSetting('volume', n); changed = true; toast = `Громкость ${n}%`; }
+      if (a === 'on' && ['0', '1'].includes(b)) { await setSetting('music', b); changed = true; toast = b === '1' ? 'Музыка включена' : 'Музыка выключена'; }
+      view = await musicView(); break;
     }
     case 'sl': {
       if (a === 'own') { await setSess(uid, { a: 'sale', id: 0 }); view = { text: 'Сколько процентов скинуть со всех вещей? Число от 1 до 90.', kb: [[btn('Отмена', 'sl')]] }; break; }
@@ -265,6 +284,12 @@ function clean(field, text) {
 export async function onAdminMessage(m) {
   const uid = m.from.id, chat = m.chat.id; const s = await getSess(uid);
   const say = (text, kb) => api.sendMessage({ chat_id: chat, text, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) });
+  const audio = audioOf(m);
+  if (audio) {
+    const r = await addTrack(audio); if (r.error) return say(r.error);
+    await say(r.added ? 'Трек добавлен. В аппке заиграет через пару минут.' : 'Этот трек уже есть.', [[btn('Музыка', 'mu')]]);
+    return r.added ? publish(chat) : null;
+  }
   if (m.photo?.length) {
     if (s?.a === 'photo' && !m.caption && !m.forward_origin) {
       await saveTelegramPhoto(s.id, m.message_id, m.photo); await publish(chat, s.id);

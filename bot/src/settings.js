@@ -2,12 +2,12 @@ import { sql } from './rt.js';
 import { all, run } from './util.js';
 import { SELLER } from './config.js';
 
-const DEFAULTS = { snow: '1', auto: '1', sale: '0', manager: SELLER, banner_on: '0', banner: '', comments: '1' };
+const DEFAULTS = { snow: '1', auto: '1', sale: '0', manager: SELLER, banner_on: '0', banner: '', comments: '1', music: '1', volume: '35' };
 
 /** snow — снег в аппке, auto — новые посты канала становятся вещами, sale — скидка на всё в процентах. */
 export async function getSettings() {
   const s = { ...DEFAULTS, ...Object.fromEntries((await all(sql`SELECT k, v FROM settings`)).map((r) => [r.k, r.v])) };
-  return { snow: s.snow === '1', auto: s.auto === '1', sale: Number(s.sale) || 0, manager: s.manager, banner_on: s.banner_on === '1', banner: s.banner, comments: s.comments === '1' };
+  return { snow: s.snow === '1', auto: s.auto === '1', sale: Number(s.sale) || 0, manager: s.manager, banner_on: s.banner_on === '1', banner: s.banner, comments: s.comments === '1', music: s.music === '1', volume: Number(s.volume) };
 }
 export const setSetting = (k, v) => run(sql`INSERT INTO settings(k, v) VALUES(${k}, ${String(v)}) ON CONFLICT(k) DO UPDATE SET v = excluded.v`);
 

@@ -8,6 +8,8 @@ import { editor, load, set, useStore } from './store';
 import { Admin } from './admin';
 import { askRole, knownRole } from './api';
 import { Snow } from './snow';
+import { MusicButton, MusicSheet } from './music-ui';
+import { tune as tuneMusic } from './music';
 import { allSizes, sizeTokens } from './format';
 import { Grid, GearIcon, HangerIcon, HeartIcon, Toast, TuneIcon } from './ui';
 import { Filters, type Filter } from './filters';
@@ -20,7 +22,7 @@ const Logo = ({ sale = 0, ban = '' }: { sale?: number; ban?: string }) => <heade
 const colsFor = (w: number) => (w >= 1100 ? 5 : w >= 820 ? 4 : w >= 560 ? 3 : 2);
 function useCols() { const [c, s] = useState(colsFor(innerWidth)); useEffect(() => { const f = () => s(colsFor(innerWidth)); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []); return c; }
 
-function Rail({ cats, value, pick, tuned, tune }: { cats: { id: number; t: string }[]; value: number; pick: (id: number) => void; tuned: boolean; tune: () => void }) {
+function Rail({ cats, value, pick, tuned, tune, music }: { music: () => void; cats: { id: number; t: string }[]; value: number; pick: (id: number) => void; tuned: boolean; tune: () => void }) {
   const box = useRef<HTMLDivElement>(null), blade = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = box.current!.querySelector<HTMLElement>('[aria-pressed="true"]'); if (!el) return;
@@ -33,6 +35,7 @@ function Rail({ cats, value, pick, tuned, tune }: { cats: { id: number; t: strin
         {[{ id: 0, t: 'Всё' }, ...cats].map((c) => <button type="button" key={c.id} aria-pressed={c.id === value} onClick={() => { if (c.id !== value) { haptic.pick(); pick(c.id); } }}>{c.t}</button>)}
         <span class="blade" ref={blade} />
       </div>
+      <MusicButton open={music} />
       <button type="button" class={`tune${tuned ? ' on' : ''}`} aria-label="Размер и порядок" onClick={tune}><TuneIcon /></button>
     </nav>
   );
@@ -41,7 +44,7 @@ function Rail({ cats, value, pick, tuned, tune }: { cats: { id: number; t: strin
 export function App({ onReady, revealed }: { onReady: () => void; revealed: boolean }) {
   const ready = useStore((s) => s.ready), error = useStore((s) => s.error), items = useStore((s) => s.items), cats = useStore((s) => s.cats), favs = useStore((s) => s.favs), opts = useStore((s) => s.set);
   const [tab, setTab] = useState<Tab>('stock'); const [cat, setCat] = useState(0); const [filter, setFilter] = useState<Filter>({ sizes: [], sort: 'new' });
-  const [tuning, setTuning] = useState(false); const [opened, setOpened] = useState<{ item: Item; from: HTMLElement | null } | null>(null);
+  const [tuning, setTuning] = useState(false), [playing, setPlaying] = useState(false); const [opened, setOpened] = useState<{ item: Item; from: HTMLElement | null } | null>(null);
   const cols = useCols(); const scrim = useRef<HTMLDivElement>(null); const stockBox = useRef<HTMLDivElement>(null), favBox = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => { if (ready || error) onReady(); }, [ready, error]);
@@ -51,6 +54,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
 
   const [admin, setAdmin] = useState(knownRole), [desk, setDesk] = useState(-1);
   useEffect(() => { if (!revealed) return; const t = setTimeout(() => askRole(editor).then((a) => { setAdmin(a); if (a && editor) setDesk((d) => (d < 0 ? 0 : d)); }, () => { if (editor) setAdmin(true); }), editor ? 0 : 2500); return () => clearTimeout(t); }, [revealed]);
+  const songs = JSON.stringify(opts.music ?? null); useEffect(() => { if (revealed) tuneMusic(opts.music); }, [revealed, songs]);
   const live = useMemo(() => items.filter((i) => !i.x), [items]);
   const shownCats = useMemo(() => cats.filter((c) => live.some((i) => i.c === c.id)), [cats, live]);
   const inCat = useMemo(() => (cat ? live.filter((i) => i.c === cat) : live), [live, cat]);
@@ -84,7 +88,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
         <div class="page" ref={stockBox} onScroll={() => { shade(); ahead(); }} inert={tab !== 'stock' || !!opened || desk >= 0}>
           <Logo sale={opts.sale} ban={opts.banner} />
           {ready ? <>
-            <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} />
+            <Rail cats={shownCats} value={cat} pick={(id) => { setCat(id); toRail(); }} tuned={filter.sizes.length > 0 || filter.sort !== 'new'} tune={() => { haptic.tap(); setTuning(true); }} music={() => setPlaying(true)} />
             {list.length ? <div class="field" key={`f${cat}|${filter.sizes}|${filter.sort}|${cols}`}><Grid key={`${cat}|${filter.sizes}|${filter.sort}|${cols}`} items={list} cols={cols} open={open} live={revealed} eager={6} /></div>
               : <div class="empty"><p>{live.length ? 'В таком размере сейчас ничего нет.' : 'Сейчас всё продано. Новые вещи появятся тут сразу после поста в канале.'}</p>
                 {live.length > 0 && <button type="button" class="ghost" onClick={() => { haptic.tap(); setCat(0); setFilter({ sizes: [], sort: 'new' }); }}>Показать все вещи</button>}</div>}
@@ -106,6 +110,7 @@ export function App({ onReady, revealed }: { onReady: () => void; revealed: bool
       </nav>
       {desk >= 0 && <Admin start={desk} close={() => setDesk(-1)} />}
       {opened && <Product key={opened.item.id} item={items.find((i) => i.id === opened.item.id) ?? opened.item} from={opened.from} close={() => setOpened(null)} swap={(item) => setOpened({ item, from: null })} edit={admin ? (id) => { setOpened(null); setDesk(id); } : undefined} />}
+      {playing && <MusicSheet close={() => setPlaying(false)} />}
       {tuning && <Filters value={filter} sizes={allSizes(inCat)} count={list.length} change={(f) => { setFilter(f); toRail(); }} close={() => setTuning(false)} />}
       <Toast />
     </div>

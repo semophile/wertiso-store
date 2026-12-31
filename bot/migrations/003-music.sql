@@ -1,0 +1,2 @@
+-- Фоновая музыка: сам файл лежит в Telegram, nm — имя готового файла на сайте
+CREATE TABLE IF NOT EXISTS tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, uniq TEXT NOT NULL UNIQUE, file_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '', dur INTEGER NOT NULL DEFAULT 0, ord INTEGER NOT NULL DEFAULT 0, nm TEXT NOT NULL DEFAULT '', bad TEXT NOT NULL DEFAULT '');

@@ -58,6 +58,10 @@ export default {
         const op = { all: async () => ({ rows: await rt.db.all(b.q) }), get: async () => ({ row: await rt.db.get(b.q) }), run: () => rt.db.run(b.q) }[b.mode];
         if (op) return Response.json(await op());
       }
+      if (path === '/file') {
+        const f = await rt.api('getFile', { file_id: b.file_id }); const r = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${f.file_path}`);
+        return new Response(r.body, { status: r.ok ? 200 : 502 });
+      }
       if (path === '/ai') return Response.json({ out: await env.AI.run(b.model, b.input) });
       if (path === '/notify') { await rt.notify(String(b.text).slice(0, 3500)); return Response.json({ ok: true }); }
     } catch (e) { return Response.json({ error: String(e.message) }, { status: 500 }); }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { act, api, shrink, type AItem, type ASet, type AState } from './api';
 import { BASE, load, toast } from './store';
-import { haptic, pushBack } from './tg';
+import { haptic, openChat, pushBack } from './tg';
 import { money, plural } from './format';
 import { CloseIcon } from './ui';
 
@@ -76,7 +76,7 @@ function Cats({ s, go, refresh }: { s: AState; go: Go; refresh: () => Promise<vo
   </>;
 }
 function Settings({ s, go, refresh }: { s: AState; go: Go; refresh: () => Promise<void> }) {
-  const [b, setB] = useState(s.set.banner), [m, setM] = useState(s.set.manager), [pct, setPct] = useState(String(s.set.sale || '')); const own = s.items.filter((i) => i.st === 'live' && i.sale !== 0).length;
+  const [b, setB] = useState(s.set.banner), [m, setM] = useState(s.set.manager), [pct, setPct] = useState(String(s.set.sale || '')); const [vol, setVol] = useState(s.set.volume); const run = (f: () => Promise<unknown>, m: string) => go(async () => { await f(); await refresh(); }, m); const own = s.items.filter((i) => i.st === 'live' && i.sale !== 0).length;
   const set = (k: keyof ASet, v: string | number | boolean, t: string) => go(async () => { await act('set', { k, v }); await refresh(); return true; }, t);
   return <>
     <section><Switch on={s.set.banner_on} t="Плашка наверху" note={s.set.banner_on ? 'Видна всем под логотипом' : 'Сейчас скрыта'} flip={(v) => { if (v && !b.trim()) return toast('Сначала напиши текст плашки'); void go(async () => { if (b !== s.set.banner) await act('set', { k: 'banner', v: b }); await act('set', { k: 'banner_on', v }); await refresh(); }, v ? 'Плашка включена' : 'Плашка убрана'); }} />
@@ -87,6 +87,10 @@ function Settings({ s, go, refresh }: { s: AState; go: Go; refresh: () => Promis
     <section><Switch on={s.set.snow} t="Снег в аппке" flip={(v) => void set('snow', v, v ? 'Снег пойдёт' : 'Снег выключен')} />
       <Switch on={s.set.auto} t="Автодобавление из канала" note="Новый пост в канале наличия сам становится вещью" flip={(v) => void set('auto', v, v ? 'Включено' : 'Выключено')} />
       <Switch on={s.set.comments} t="Замеры и фото из комментариев" note="Берём только то, что пишет менеджер под постом" flip={(v) => void set('comments', v, v ? 'Включено' : 'Выключено')} /></section>
+    <section><Switch on={s.set.music} t="Музыка" note="Играет с первого касания, покупатель может выключить" flip={(v) => void set('music', v, v ? 'Музыка включена' : 'Музыка выключена')} />
+      <label>Громкость для всех, {vol}%<input type="range" min="5" max="100" step="5" value={String(vol)} style={{ '--v': `${(vol - 5) / 0.95}%` }} onInput={(e) => setVol(Number(e.currentTarget.value))} onChange={(e) => void set('volume', Number(e.currentTarget.value), 'Громкость сохранена')} /></label>
+      {s.tracks.map((t, k) => <div class="a-cat a-trk" key={t.id}><span><b>{t.t}</b><small>{t.bad || (t.ok ? t.a || 'Играет в аппке' : 'Готовится, пара минут')}</small></span><button type="button" aria-label="Выше" disabled={!k} onClick={() => { haptic.pick(); void run(() => act('trackMove', { id: t.id, by: -1 }), ''); }}>↑</button><button type="button" aria-label="Ниже" disabled={k === s.tracks.length - 1} onClick={() => { haptic.pick(); void run(() => act('trackMove', { id: t.id, by: 1 }), ''); }}>↓</button><Sure cls="a-del" t="Убрать" ask="Точно?" run={() => void run(() => act('trackDrop', { id: t.id }), 'Трек убран')} /></div>)}
+      <p class="a-note">Чтобы добавить трек, перешли его боту @wertisobot, как обычное сообщение.</p><button type="button" class="ghost" onClick={() => openChat('https://t.me/wertisobot')}>Открыть бота</button></section>
     <section><h2>Менеджер</h2><div class="a-row"><input value={m} maxLength={60} autocapitalize="off" autocorrect="off" onInput={(e) => setM(e.currentTarget.value)} /><button type="button" class="ghost" onClick={() => void set('manager', m, 'Менеджер сохранён')}>Сохранить</button></div><p class="a-note">Сюда ведёт кнопка «Написать продавцу».</p></section>
     <button type="button" class="ghost" onClick={() => void go(() => act('build'), 'Сверяю с каналом, это пара минут')}>Сверить с каналом сейчас</button>
   </>;

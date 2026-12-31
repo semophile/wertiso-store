@@ -3,6 +3,7 @@ import { rt, sql } from './rt.js';
 import { run, first, now, isJpeg } from './util.js';
 import { isAdmin } from './config.js';
 import { savePhoto } from './ingest.js';
+import { dropTrack, moveTrack } from './music.js';
 import { Refuse, addCat, adminState, dropCat, dropPhoto, dropProduct, moveCat, orderPhotos, publishProduct, saveProduct, saveSetting } from './edit.js';
 
 const enc = new TextEncoder();
@@ -29,6 +30,8 @@ const OPS = {
   catDrop: (b) => dropCat(Number(b.id)),
   set: (b) => saveSetting(b.k, b.v),
   saleReset: () => run(sql`UPDATE products SET sale = 0 WHERE sale != 0`),
+  trackDrop: (b) => dropTrack(Number(b.id)),
+  trackMove: (b) => moveTrack(Number(b.id), b.by < 0 ? -1 : 1),
   build: async () => ({ started: await rt.build() }),
 };
 

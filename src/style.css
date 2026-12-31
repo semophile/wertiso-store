@@ -170,3 +170,11 @@ html { touch-action: pan-x pan-y; }
 .a-end { display: grid; gap: 8px; padding-top: 10px; } .a-warn { height: 46px; color: #ff7185; font-weight: 600; }
 .a-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px calc(var(--sb) + 12px); background: var(--night); } .a-bar p { flex: 1 0 100%; font-size: 15px; color: var(--steel); } .a-bar p button { color: #ff7185; font-weight: 600; } .a-bar .ghost { height: 54px; border-radius: 16px; }
 .a-load { position: absolute; z-index: 13; top: var(--bar); left: 0; height: 3px; width: 40%; background: var(--snow); animation: a-load 1s ease-in-out infinite alternate; } @keyframes a-load { to { transform: translateX(150%); } }
+
+/* Музыка */
+.tune.mus { margin-right: -6px; } .tune.live { color: var(--snow); } .rail .mus:not(.live) { color: var(--steel); } .mus.live svg { animation: hum 1.5s ease-in-out infinite; } @keyframes hum { 50% { transform: translateY(-2px) rotate(-4deg); } }
+.mu { display: grid; gap: 18px; } .mu-vol { display: grid; gap: 4px; font-size: 15px; font-weight: 600; color: var(--steel); }
+input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: none; touch-action: none; } .adm input[type='range'] { min-height: 40px; padding: 0; background: none; border-radius: 0; }
+input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--snow) var(--v, 50%), #434b53 var(--v, 50%)); } input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--snow); box-shadow: 0 2px 8px #0008; }
+.mu-list { list-style: none; margin: 0; padding: 0; } .mu-list button { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; color: var(--steel); } .mu-list span, .a-trk span { min-width: 0; display: grid; gap: 1px; } .mu-list b { font-size: 17px; font-weight: 600; } .mu-list small { font-size: 15px; } .mu-list [aria-current] b { color: var(--snow); }
+.a-trk span { flex: 1; } .a-trk b { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .a-trk small { width: auto; text-align: left; }

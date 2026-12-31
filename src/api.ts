@@ -4,8 +4,9 @@ import { inTelegram, tg } from './tg';
 const HOSTS = ['https://app.wertiso-api.pages.dev/app/', 'https://wertiso-api.pages.dev/app/', 'https://wertiso-bot.mocalovandreevic.workers.dev/app/'];
 let host = 0;
 export type AItem = { id: number; t: string; d: string; s: string; p: number; sale: number; c: number; st: 'live' | 'draft' | 'sold'; me: string; ph: { i: number; b: string }[] };
-export type ASet = { snow: boolean; auto: boolean; sale: number; manager: string; banner_on: boolean; banner: string; comments: boolean };
-export type AState = { cats: { id: number; t: string }[]; items: AItem[]; set: ASet };
+export type ASet = { snow: boolean; auto: boolean; sale: number; manager: string; banner_on: boolean; banner: string; comments: boolean; music: boolean; volume: number };
+export type ATrack = { id: number; t: string; a: string; d: number; ok: boolean; bad: string };
+export type AState = { cats: { id: number; t: string }[]; items: AItem[]; set: ASet; tracks: ATrack[] };
 
 let found = false;
 /** Кто первым ответил, с тем и работаем. Сами правки по нескольку раз не отправляем, чтобы не было дублей. */

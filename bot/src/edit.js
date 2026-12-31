@@ -4,6 +4,7 @@ import { all, first, run, now } from './util.js';
 import { listCats, getProduct, getPhotos, setStatus } from './catalog.js';
 import { getSettings, setSetting, parseManager } from './settings.js';
 import { parseSize } from './parse.js';
+import { listTracks } from './music.js';
 
 export class Refuse extends Error {}
 const no = (m) => { throw new Refuse(m); };
@@ -32,11 +33,11 @@ export async function dropCat(id) {
 
 /** Всё для админки одним ответом. */
 export async function adminState() {
-  const [cats, items, photos, set] = await Promise.all([listCats(),
+  const [cats, items, photos, set, tracks] = await Promise.all([listCats(),
     all(sql`SELECT id, title, descr, size, price, sale, cat_id, status, meas, at FROM products WHERE status IN ('live', 'draft') OR (status = 'sold' AND upd > ${now() - 60 * 86400}) ORDER BY at DESC, id DESC LIMIT 900`),
-    all(sql`SELECT f.id, f.product_id, f.b, f.nm FROM photos f JOIN products p ON p.id = f.product_id WHERE p.status IN ('live', 'draft', 'sold') ORDER BY f.product_id, f.ord, f.id`), getSettings()]);
+    all(sql`SELECT f.id, f.product_id, f.b, f.nm FROM photos f JOIN products p ON p.id = f.product_id WHERE p.status IN ('live', 'draft', 'sold') ORDER BY f.product_id, f.ord, f.id`), getSettings(), listTracks()]);
   const by = new Map(); for (const f of photos) { if (!by.has(f.product_id)) by.set(f.product_id, []); by.get(f.product_id).push({ i: f.id, b: f.nm || f.b }); }
-  return { cats: cats.map((c) => ({ id: c.id, t: c.title })), items: items.map((p) => ({ id: p.id, t: p.title, d: p.descr, s: p.size, p: p.price, sale: p.sale, c: p.cat_id, st: p.status, me: p.meas, ph: by.get(p.id) ?? [] })), set };
+  return { cats: cats.map((c) => ({ id: c.id, t: c.title })), items: items.map((p) => ({ id: p.id, t: p.title, d: p.descr, s: p.size, p: p.price, sale: p.sale, c: p.cat_id, st: p.status, me: p.meas, ph: by.get(p.id) ?? [] })), set, tracks: tracks.map((t) => ({ id: t.id, t: t.title, a: t.artist, d: t.dur, ok: !!t.nm, bad: t.bad })) };
 }
 
 const int = (v, min, max, m) => (Number.isInteger(v) && v >= min && v <= max ? v : no(m));
@@ -63,11 +64,12 @@ export async function dropPhoto(id, photo) {
   await run(sql`DELETE FROM photo_data WHERE photo_id IN (SELECT id FROM photos WHERE id = ${photo} AND product_id = ${id})`); await run(sql`DELETE FROM photos WHERE id = ${photo} AND product_id = ${id}`);
 }
 
-const FLAGS = ['snow', 'auto', 'comments', 'banner_on'];
+const FLAGS = ['snow', 'auto', 'comments', 'banner_on', 'music'];
 export async function saveSetting(k, v) {
   if (FLAGS.includes(k)) return setSetting(k, v ? '1' : '0');
   if (k === 'banner') return setSetting(k, text(v, 120).replace(/\s+/g, ' '));
   if (k === 'sale') return setSetting(k, int(v, 0, 90, 'Скидка от 0 до 90%'));
+  if (k === 'volume') return setSetting(k, int(v, 5, 100, 'Громкость от 5 до 100'));
   if (k === 'manager') return setSetting(k, parseManager(v) ?? no('Не похоже на юзернейм. Пример: @xx3uew'));
   return no('Неизвестная настройка');
 }

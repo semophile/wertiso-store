@@ -2,7 +2,7 @@
 // SKIP: если витрина уже такая же, публиковать заново не нужно.
 import fs from 'node:fs'; import { createHash } from 'node:crypto'; import sharp from 'sharp';
 import { rt, sql } from '../bot/src/rt.js';
-import { APP_URL } from '../bot/src/config.js'; import { exportCatalog } from '../bot/src/catalog.js'; import { syncStock } from '../bot/src/sync.js'; import { readComments } from '../bot/src/comments.js';
+import { APP_URL } from '../bot/src/config.js'; import { exportCatalog } from '../bot/src/catalog.js'; import { syncStock } from '../bot/src/sync.js'; import { getSettings } from '../bot/src/settings.js'; import { listTracks } from '../bot/src/music.js'; import { execFileSync } from 'node:child_process'; import { readComments } from '../bot/src/comments.js';
 
 const { WORKER_URL, SYNC_SECRET, GITHUB_OUTPUT, GITHUB_EVENT_NAME } = process.env;
 if (!WORKER_URL || !SYNC_SECRET) throw new Error('Нужны WORKER_URL и SYNC_SECRET');
@@ -50,6 +50,22 @@ for (const it of cat.items) it.ph = it.ph.filter(Boolean);
 cat.items = cat.items.filter((it) => it.ph.length);
 if (!cat.items.some((i) => !i.x) && s.ok === false) throw new Error('Пустой каталог при недоступном канале: оставляю прошлую версию');
 for (const it of cat.items) for (const p of it.ph) if (!fs.existsSync(`${OUT}/${p.b}.webp`)) throw new Error(`Нет файла фото ${p.b}`);
+// Музыка: берём у Telegram, выравниваем громкость и сжимаем в AAC, чтобы играло и через слабый VPN
+const { music, volume } = await getSettings(), list = [];
+if (music) for (const t of await listTracks()) {
+  if (t.bad) continue; const ready = `${MEDIA}/m-${t.id}.m4a`;
+  try {
+    if (!fs.existsSync(ready)) {
+      const r = await fetch(WORKER_URL + '/file', { method: 'POST', headers: { 'x-key': SYNC_SECRET, 'content-type': 'application/json' }, body: JSON.stringify({ file_id: t.file_id }), signal: AbortSignal.timeout(60000) }); if (!r.ok) throw Object.assign(new Error(`файл не скачался, HTTP ${r.status}`), { soft: true });
+      const src = `${MEDIA}/src-${t.id}`; fs.writeFileSync(src, Buffer.from(await r.arrayBuffer()));
+      try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-map', '0:a:0', '-vn', '-map_metadata', '-1', '-af', 'loudnorm=I=-17:TP=-1.5:LRA=11', '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '112k', '-movflags', '+faststart', '-f', 'mp4', ready + '.tmp'], { stdio: ['ignore', 'inherit', 'inherit'], timeout: 120000 }); fs.renameSync(ready + '.tmp', ready); } finally { fs.rmSync(src, { force: true }); }
+    }
+    const b = createHash('sha256').update(fs.readFileSync(ready)).digest('hex').slice(0, 10); fs.mkdirSync('public/m', { recursive: true }); fs.copyFileSync(ready, `public/m/${b}.m4a`);
+    if (t.nm !== b) await rt.db.run(sql`UPDATE tracks SET nm = ${b} WHERE id = ${t.id}`); list.push({ f: b, t: t.title, ...(t.artist ? { a: t.artist } : {}), d: t.dur });
+  } catch (e) { console.log(`::warning::Трек ${t.id}: ${e.message.slice(0, 200)}`); if (!e.soft) { await rt.db.run(sql`UPDATE tracks SET bad = 'Не получилось прочитать файл' WHERE id = ${t.id}`); await rt.notify(`Трек «${t.title}» не получилось прочитать. Попробуй переслать другой файл.`); } }
+}
+if (list.length) cat.set.music = { vol: volume, list };
+console.log('треков:', list.length);
 const text = JSON.stringify(cat); fs.writeFileSync('public/catalog.json', text);
 const now = GITHUB_EVENT_NAME === 'push' ? '' : await fetch(`${APP_URL}catalog.json?t=${Date.now()}`).then((r) => (r.ok ? r.text() : '')).catch(() => '');
 const changed = now !== text; console.log(`вещей: ${cat.items.filter((i) => !i.x).length}, продано в списке: ${cat.items.filter((i) => i.x).length}, публикую: ${changed}`);
